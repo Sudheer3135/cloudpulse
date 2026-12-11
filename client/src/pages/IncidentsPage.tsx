@@ -220,7 +220,7 @@ function IncidentTable({ incidents }: { incidents: IncidentSummary[] }) {
                       <span className="block truncate text-sm text-ink group-hover:text-accent-strong">{incident.title}</span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[13px] text-ink-2">{incident.serviceName}</td>
+                  <td className="px-4 py-3 font-mono text-[13px] whitespace-nowrap text-ink-2">{incident.serviceName}</td>
                   <td className="px-4 py-3">
                     <SeverityBadge severity={incident.severity} />
                   </td>
@@ -230,10 +230,10 @@ function IncidentTable({ incidents }: { incidents: IncidentSummary[] }) {
                   <td className="px-4 py-3">
                     <SourceBadge source={incident.source} />
                   </td>
-                  <td className="px-4 py-3 text-right text-xs text-ink-3" title={formatDateTime(incident.createdAt)}>
+                  <td className="px-4 py-3 text-right text-xs whitespace-nowrap text-ink-3" title={formatDateTime(incident.createdAt)}>
                     {timeAgo(incident.createdAt)}
                   </td>
-                  <td className="px-4 py-3 text-right font-mono text-xs text-ink-2 tabular">
+                  <td className="px-4 py-3 text-right font-mono text-xs whitespace-nowrap text-ink-2 tabular">
                     {formatDuration(end - new Date(incident.createdAt).getTime())}
                     {!incident.resolvedAt && <span className="ml-1 text-ink-3">so far</span>}
                   </td>

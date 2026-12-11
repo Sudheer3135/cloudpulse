@@ -27,7 +27,10 @@ export function ThresholdMeter({ value, thresholds, max, label }: ThresholdMeter
       aria-valuemax={max}
       aria-valuenow={value ?? undefined}
     >
-      <div className={cn('h-full rounded-full transition-[width] duration-500', fill)} style={{ width: `${value == null ? 0 : pct(value)}%` }} />
+      <div
+        className={cn('h-full rounded-full transition-[width] duration-500', fill)}
+        style={{ width: `${value == null ? 0 : pct(value)}%` }}
+      />
       <span className="absolute -top-0.5 h-2.5 w-px bg-warn/80" style={{ left: `${pct(thresholds.warning)}%` }} aria-hidden />
       <span className="absolute -top-0.5 h-2.5 w-px bg-crit" style={{ left: `${pct(thresholds.critical)}%` }} aria-hidden />
     </div>

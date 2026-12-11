@@ -37,10 +37,7 @@ export async function listServices(req: Request, res: Response) {
 
   const [services, activeCounts] = await Promise.all([
     ServiceModel.find(filter).sort({ name: 1 }).lean(),
-    IncidentModel.aggregate<{ _id: string; count: number }>([
-      { $match: ACTIVE },
-      { $group: { _id: '$service', count: { $sum: 1 } } },
-    ]),
+    IncidentModel.aggregate<{ _id: string; count: number }>([{ $match: ACTIVE }, { $group: { _id: '$service', count: { $sum: 1 } } }]),
   ]);
   const countByService = new Map(activeCounts.map((c) => [String(c._id), c.count]));
 

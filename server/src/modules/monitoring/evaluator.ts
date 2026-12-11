@@ -49,11 +49,7 @@ export function evaluateSample(sample: MetricSample, thresholds: Thresholds): Ev
     else if (value >= warning) breaches.push({ metric, level: 'warning', value, threshold: warning });
   }
 
-  const status = breaches.some((b) => b.level === 'critical')
-    ? 'critical'
-    : breaches.length > 0
-      ? 'warning'
-      : 'healthy';
+  const status = breaches.some((b) => b.level === 'critical') ? 'critical' : breaches.length > 0 ? 'warning' : 'healthy';
 
   return { status, breaches };
 }

@@ -10,3 +10,4 @@ coverage/
 # private preparation notes (interview prep, Code0 playbook, submission draft)
 notes/
 *.pdf
+*.tsbuildinfo

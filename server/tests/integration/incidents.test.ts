@@ -112,7 +112,10 @@ describe('monitoring -> incident generation', () => {
   it('the database index blocks duplicates even when evaluations race', async () => {
     const { serviceId } = await setUp();
     const service = (await ServiceModel.findById(serviceId))!;
-    const evaluation = { status: 'critical' as const, breaches: [{ metric: 'cpu' as const, level: 'critical' as const, value: 95, threshold: 90 }] };
+    const evaluation = {
+      status: 'critical' as const,
+      breaches: [{ metric: 'cpu' as const, level: 'critical' as const, value: 95, threshold: 90 }],
+    };
 
     // Five evaluations at the same moment: all see "no active incident" and try to create one.
     await Promise.all(Array.from({ length: 5 }, () => reconcileIncidents(service, evaluation)));
@@ -201,7 +204,9 @@ describe('incident lifecycle', () => {
     expect(invalid.body.error.details.map((d: { field: string }) => d.field)).toEqual(
       expect.arrayContaining(['title', 'serviceId', 'severity']),
     );
-    const missingService = await agent.post('/api/incidents').send({ title: 'Valid title', serviceId: '64b7f9f9f9f9f9f9f9f9f9f9', severity: 'low' });
+    const missingService = await agent
+      .post('/api/incidents')
+      .send({ title: 'Valid title', serviceId: '64b7f9f9f9f9f9f9f9f9f9f9', severity: 'low' });
     expect(missingService.status).toBe(400);
   });
 

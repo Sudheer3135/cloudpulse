@@ -36,7 +36,17 @@ export function IncidentDetailPage() {
 
   if (incident.isError) {
     if (incident.error instanceof ApiError && (incident.error.status === 404 || incident.error.status === 400)) {
-      return <EmptyState icon={<ShieldCheck className="size-4" />} title="Incident not found" action={<ButtonLink to="/incidents" size="sm">Back to incidents</ButtonLink>} />;
+      return (
+        <EmptyState
+          icon={<ShieldCheck className="size-4" />}
+          title="Incident not found"
+          action={
+            <ButtonLink to="/incidents" size="sm">
+              Back to incidents
+            </ButtonLink>
+          }
+        />
+      );
     }
     return <ErrorState error={incident.error} onRetry={() => void incident.refetch()} />;
   }
@@ -47,10 +57,13 @@ export function IncidentDetailPage() {
   // Acknowledging needs no input; the other steps open a dialog for a note.
   const act = (status: IncidentStatus) => {
     if (status !== 'acknowledged') return setTarget(status);
-    change.mutate({ status }, {
-      onSuccess: () => toast.success(`${incidentNumber(inc.number)} acknowledged`),
-      onError: (err) => toast.error(errorMessage(err)),
-    });
+    change.mutate(
+      { status },
+      {
+        onSuccess: () => toast.success(`${incidentNumber(inc.number)} acknowledged`),
+        onError: (err) => toast.error(errorMessage(err)),
+      },
+    );
   };
 
   return (
@@ -75,8 +88,13 @@ export function IncidentDetailPage() {
           </span>
         }
         actions={next.map((status, index) => (
-          <Button key={status} variant={index === 0 ? 'primary' : 'secondary'} icon={ACTION_ICON[status]}
-            loading={change.isPending && change.variables?.status === status} onClick={() => act(status)}>
+          <Button
+            key={status}
+            variant={index === 0 ? 'primary' : 'secondary'}
+            icon={ACTION_ICON[status]}
+            loading={change.isPending && change.variables?.status === status}
+            onClick={() => act(status)}
+          >
             {ACTION_LABEL[status]}
           </Button>
         ))}
@@ -128,8 +146,11 @@ function StillBreachingBanner({ incident }: { incident: Incident }) {
     <p className="mb-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn/8 px-4 py-3 text-ink-2">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
       <span>
-        {METRIC_LABELS[t.metric]} is still breaching ({t.metric === 'availability' ? 'service down' : `${formatMetric(t.metric, t.lastValue)} vs ${t.level} ${formatMetric(t.metric, t.threshold)}`}).
-        If you resolve now, the next breach will open a new incident.
+        {METRIC_LABELS[t.metric]} is still breaching (
+        {t.metric === 'availability'
+          ? 'service down'
+          : `${formatMetric(t.metric, t.lastValue)} vs ${t.level} ${formatMetric(t.metric, t.threshold)}`}
+        ). If you resolve now, the next breach will open a new incident.
       </span>
     </p>
   );
@@ -150,10 +171,21 @@ function AddNote({ incidentId }: { incidentId: string }) {
 
   return (
     <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:items-start">
-      <label htmlFor="incident-note" className="sr-only">Add a note</label>
-      <Textarea id="incident-note" rows={2} maxLength={1000} placeholder="Add an investigation note…" value={message}
-        onChange={(e) => setMessage(e.target.value)} className="min-h-10 flex-1" />
-      <Button type="submit" loading={addNote.isPending} disabled={message.trim().length < 2}>Add note</Button>
+      <label htmlFor="incident-note" className="sr-only">
+        Add a note
+      </label>
+      <Textarea
+        id="incident-note"
+        rows={2}
+        maxLength={1000}
+        placeholder="Add an investigation note…"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        className="min-h-10 flex-1"
+      />
+      <Button type="submit" loading={addNote.isPending} disabled={message.trim().length < 2}>
+        Add note
+      </Button>
     </form>
   );
 }
@@ -178,12 +210,17 @@ function IncidentFacts({ incident }: { incident: Incident }) {
     <div className="space-y-3">
       <Card title="Service">
         {svc ? (
-          <Link to={`/services/${svc._id}`} className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2">
+          <Link
+            to={`/services/${svc._id}`}
+            className="-mx-2 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-2"
+          >
             <span className="font-mono text-ink">{svc.name}</span>
             <HealthBadge status={svc.status} />
           </Link>
         ) : (
-          <p className="text-ink-2"><span className="font-mono">{incident.serviceName}</span> <span className="text-xs text-ink-3">(deleted)</span></p>
+          <p className="text-ink-2">
+            <span className="font-mono">{incident.serviceName}</span> <span className="text-xs text-ink-3">(deleted)</span>
+          </p>
         )}
       </Card>
 
@@ -193,13 +230,23 @@ function IncidentFacts({ incident }: { incident: Incident }) {
             <Fact label="Metric">{METRIC_LABELS[t.metric]}</Fact>
             {t.metric !== 'availability' && (
               <>
-                <Fact label="Threshold">{t.level} · {formatMetric(t.metric, t.threshold)}</Fact>
-                <Fact label="Value at open"><span className="font-mono">{formatMetric(t.metric, t.value)}</span></Fact>
-                <Fact label="Latest breach"><span className="font-mono">{formatMetric(t.metric, t.lastValue)}</span></Fact>
+                <Fact label="Threshold">
+                  {t.level} · {formatMetric(t.metric, t.threshold)}
+                </Fact>
+                <Fact label="Value at open">
+                  <span className="font-mono">{formatMetric(t.metric, t.value)}</span>
+                </Fact>
+                <Fact label="Latest breach">
+                  <span className="font-mono">{formatMetric(t.metric, t.lastValue)}</span>
+                </Fact>
               </>
             )}
-            <Fact label="Breaching samples"><span className="font-mono">{t.breachCount}</span></Fact>
-            <Fact label="Metric now">{t.recovered ? <span className="text-good">Recovered</span> : <span className="text-warn">Breaching</span>}</Fact>
+            <Fact label="Breaching samples">
+              <span className="font-mono">{t.breachCount}</span>
+            </Fact>
+            <Fact label="Metric now">
+              {t.recovered ? <span className="text-good">Recovered</span> : <span className="text-warn">Breaching</span>}
+            </Fact>
           </dl>
         </Card>
       )}
@@ -215,7 +262,9 @@ function IncidentFacts({ incident }: { incident: Incident }) {
             </Fact>
           )}
           {incident.resolvedAt && <Fact label="Resolved">{formatDateTime(incident.resolvedAt)}</Fact>}
-          <Fact label={incident.resolvedAt ? 'Time to resolve' : 'Open for'}><span className="font-mono">{formatDuration(end - opened)}</span></Fact>
+          <Fact label={incident.resolvedAt ? 'Time to resolve' : 'Open for'}>
+            <span className="font-mono">{formatDuration(end - opened)}</span>
+          </Fact>
         </dl>
       </Card>
     </div>
@@ -262,14 +311,30 @@ function StatusChangeForm({ incident, target, onClose }: { incident: Incident; t
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
-      <Field label={required ? 'Resolution note' : 'Note (optional)'} error={error ?? undefined}
-        hint={required ? 'What fixed it, and what was the root cause?' : 'Shown on the timeline.'}>
-        {(p) => <Textarea {...p} autoFocus rows={4} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
-          placeholder={required ? 'Rolled back release 2.4.1; connection pool limit restored.' : 'What are you checking?'} />}
+      <Field
+        label={required ? 'Resolution note' : 'Note (optional)'}
+        error={error ?? undefined}
+        hint={required ? 'What fixed it, and what was the root cause?' : 'Shown on the timeline.'}
+      >
+        {(p) => (
+          <Textarea
+            {...p}
+            autoFocus
+            rows={4}
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={required ? 'Rolled back release 2.4.1; connection pool limit restored.' : 'What are you checking?'}
+          />
+        )}
       </Field>
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={change.isPending}>Cancel</Button>
-        <Button type="submit" variant="primary" loading={change.isPending}>{ACTION_LABEL[target]}</Button>
+        <Button variant="ghost" onClick={onClose} disabled={change.isPending}>
+          Cancel
+        </Button>
+        <Button type="submit" variant="primary" loading={change.isPending}>
+          {ACTION_LABEL[target]}
+        </Button>
       </div>
     </form>
   );

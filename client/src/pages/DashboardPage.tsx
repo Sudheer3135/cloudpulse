@@ -36,10 +36,25 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatTile label="Services" value={data?.services.total} icon={<Server className="size-4 text-ink-3" />} to="/services" />
-        <StatTile label="Healthy" value={data?.services.healthy} icon={<CheckCircle2 className="size-4 text-good" />} to="/services?status=healthy" />
-        <StatTile label="Warning" value={data?.services.warning} icon={<AlertTriangle className="size-4 text-warn" />} to="/services?status=warning" />
-        <StatTile label="Critical" value={data?.services.critical} icon={<XOctagon className="size-4 text-crit-ink" />} to="/services?status=critical"
-          emphasis={!!data?.services.critical} />
+        <StatTile
+          label="Healthy"
+          value={data?.services.healthy}
+          icon={<CheckCircle2 className="size-4 text-good" />}
+          to="/services?status=healthy"
+        />
+        <StatTile
+          label="Warning"
+          value={data?.services.warning}
+          icon={<AlertTriangle className="size-4 text-warn" />}
+          to="/services?status=warning"
+        />
+        <StatTile
+          label="Critical"
+          value={data?.services.critical}
+          icon={<XOctagon className="size-4 text-crit-ink" />}
+          to="/services?status=critical"
+          emphasis={!!data?.services.critical}
+        />
         <StatTile
           label="Active incidents"
           value={data?.incidents.active}
@@ -52,7 +67,12 @@ export function DashboardPage() {
           value={data?.incidents.resolved}
           icon={<ShieldCheck className="size-4 text-good" />}
           to="/incidents?status=resolved"
-          detail={data && (data.incidents.mttrMinutes !== null ? `MTTR ${data.incidents.mttrMinutes} min (${data.incidents.mttrWindowDays}d)` : 'No resolutions yet')}
+          detail={
+            data &&
+            (data.incidents.mttrMinutes !== null
+              ? `MTTR ${data.incidents.mttrMinutes} min (${data.incidents.mttrWindowDays}d)`
+              : 'No resolutions yet')
+          }
         />
       </div>
 
@@ -89,7 +109,21 @@ export function DashboardPage() {
   );
 }
 
-function StatTile({ label, value, icon, to, detail, emphasis }: { label: string; value?: number; icon: ReactNode; to: string; detail?: ReactNode; emphasis?: boolean }) {
+function StatTile({
+  label,
+  value,
+  icon,
+  to,
+  detail,
+  emphasis,
+}: {
+  label: string;
+  value?: number;
+  icon: ReactNode;
+  to: string;
+  detail?: ReactNode;
+  emphasis?: boolean;
+}) {
   return (
     <Link
       to={to}
@@ -118,7 +152,8 @@ function SeeAll({ to }: { to: string }) {
 /** Services that need attention, with the reason (which threshold is breached). */
 function AtRiskServices() {
   const { data } = useServices();
-  const atRisk = (data ?? []).filter((s) => s.status === 'critical' || s.status === 'warning')
+  const atRisk = (data ?? [])
+    .filter((s) => s.status === 'critical' || s.status === 'warning')
     .sort((a, b) => (a.status === b.status ? a.name.localeCompare(b.name) : a.status === 'critical' ? -1 : 1));
 
   return (

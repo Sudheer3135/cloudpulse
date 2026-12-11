@@ -34,9 +34,16 @@ export function IncidentTimeline({ entries }: { entries: TimelineEntry[] }) {
                   {entry.actor.id === null && <Bot className="size-3" aria-hidden />}
                   {entry.actor.name}
                 </span>
-                <time dateTime={entry.at} title={formatDateTime(entry.at)}>· {timeAgo(entry.at)}</time>
+                <time dateTime={entry.at} title={formatDateTime(entry.at)}>
+                  · {timeAgo(entry.at)}
+                </time>
               </p>
-              <p className={cn('mt-1 text-sm break-words text-ink', entry.type === 'note' && 'rounded-lg border border-line bg-canvas/60 px-3 py-2')}>
+              <p
+                className={cn(
+                  'mt-1 text-sm break-words text-ink',
+                  entry.type === 'note' && 'rounded-lg border border-line bg-canvas/60 px-3 py-2',
+                )}
+              >
                 {entry.message}
               </p>
             </div>

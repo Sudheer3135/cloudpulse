@@ -23,9 +23,16 @@ export function MetricSlider({ label, value, onChange, min, max, step, unit, thr
   return (
     <div className={cn(disabled && 'opacity-50')}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm text-ink">{label}</label>
+        <label htmlFor={id} className="text-sm text-ink">
+          {label}
+        </label>
         <span className="flex items-baseline gap-2">
-          <span className={cn('text-[11px] uppercase tracking-wide', { normal: 'text-ink-3', warning: 'text-warn', critical: 'text-crit-ink' }[level])}>
+          <span
+            className={cn(
+              'text-[11px] uppercase tracking-wide',
+              { normal: 'text-ink-3', warning: 'text-warn', critical: 'text-crit-ink' }[level],
+            )}
+          >
             {level === 'normal' ? 'below warning' : `≥ ${level}`}
           </span>
           <input
@@ -57,8 +64,12 @@ export function MetricSlider({ label, value, onChange, min, max, step, unit, thr
         />
         {/* Threshold markers */}
         <div className="pointer-events-none absolute inset-x-0 top-full mt-1 h-4 text-[10px] text-ink-3" aria-hidden>
-          <span className="absolute border-l border-warn/70 pl-1" style={{ left: pct(thresholds.warning) }}>warn {thresholds.warning}</span>
-          <span className="absolute border-l border-crit pl-1" style={{ left: pct(thresholds.critical) }}>crit {thresholds.critical}</span>
+          <span className="absolute border-l border-warn/70 pl-1" style={{ left: pct(thresholds.warning) }}>
+            warn {thresholds.warning}
+          </span>
+          <span className="absolute border-l border-crit pl-1" style={{ left: pct(thresholds.critical) }}>
+            crit {thresholds.critical}
+          </span>
         </div>
       </div>
     </div>

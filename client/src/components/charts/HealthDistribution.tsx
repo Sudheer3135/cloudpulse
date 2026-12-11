@@ -9,11 +9,18 @@ export function HealthDistribution({ counts, total }: { counts: Record<HealthSta
   const visible = ORDER.filter((status) => counts[status] > 0);
   return (
     <div>
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-surface-3" role="img"
-        aria-label={ORDER.map((s) => `${counts[s]} ${s}`).join(', ')}>
+      <div
+        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-surface-3"
+        role="img"
+        aria-label={ORDER.map((s) => `${counts[s]} ${s}`).join(', ')}
+      >
         {visible.map((status) => (
-          <div key={status} className={`${FILL[status]} h-full first:rounded-l-full last:rounded-r-full transition-[flex-grow] duration-500`}
-            style={{ flexGrow: counts[status] }} title={`${counts[status]} ${status}`} />
+          <div
+            key={status}
+            className={`${FILL[status]} h-full first:rounded-l-full last:rounded-r-full transition-[flex-grow] duration-500`}
+            style={{ flexGrow: counts[status] }}
+            title={`${counts[status]} ${status}`}
+          />
         ))}
       </div>
       <ul className="mt-4 grid grid-cols-2 gap-x-8 gap-y-2.5">

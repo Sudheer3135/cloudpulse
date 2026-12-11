@@ -67,7 +67,9 @@ export function ServiceFormDialog({ open, onClose, service, onSaved }: ServiceFo
       onClose={onClose}
       size="lg"
       title={service ? `Edit ${service.name}` : 'Register a service'}
-      description={service ? 'Changing thresholds re-evaluates the service immediately.' : 'Monitoring starts right away with simulated metrics.'}
+      description={
+        service ? 'Changing thresholds re-evaluates the service immediately.' : 'Monitoring starts right away with simulated metrics.'
+      }
     >
       {/* Mounted only while open, so the form starts fresh every time. */}
       <ServiceForm service={service} onClose={onClose} onSaved={onSaved} />
@@ -100,7 +102,10 @@ function ServiceForm({ service, onClose, onSaved }: Omit<ServiceFormDialogProps,
       team: form.team.trim(),
       url: form.url.trim(),
       thresholds: Object.fromEntries(
-        THRESHOLD_ROWS.map(({ key }) => [key, { warning: Number(form.thresholds[key].warning), critical: Number(form.thresholds[key].critical) }]),
+        THRESHOLD_ROWS.map(({ key }) => [
+          key,
+          { warning: Number(form.thresholds[key].warning), critical: Number(form.thresholds[key].critical) },
+        ]),
       ) as unknown as Thresholds,
     };
     const onError = (err: Error) => setErrors(err instanceof ApiError ? err.fieldErrors : {});
@@ -129,7 +134,10 @@ function ServiceForm({ service, onClose, onSaved }: Omit<ServiceFormDialogProps,
     }
   }
 
-  const generalError = mutationError && !(mutationError instanceof ApiError && Object.keys(mutationError.fieldErrors).length) ? errorMessage(mutationError) : null;
+  const generalError =
+    mutationError && !(mutationError instanceof ApiError && Object.keys(mutationError.fieldErrors).length)
+      ? errorMessage(mutationError)
+      : null;
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
@@ -140,7 +148,9 @@ function ServiceForm({ service, onClose, onSaved }: Omit<ServiceFormDialogProps,
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Service name" error={errors.name} hint="Lowercase identifier, e.g. payments-api">
-          {(p) => <Input {...p} className="font-mono" value={form.name} onChange={(e) => set('name', e.target.value)} autoFocus={!service} />}
+          {(p) => (
+            <Input {...p} className="font-mono" value={form.name} onChange={(e) => set('name', e.target.value)} autoFocus={!service} />
+          )}
         </Field>
         <Field label="Owning team" error={errors.team}>
           {(p) => <Input {...p} value={form.team} onChange={(e) => set('team', e.target.value)} placeholder="Payments" />}
@@ -155,25 +165,49 @@ function ServiceForm({ service, onClose, onSaved }: Omit<ServiceFormDialogProps,
           )}
         </Field>
         <Field label="URL (optional)" error={errors.url}>
-          {(p) => <Input {...p} type="url" value={form.url} onChange={(e) => set('url', e.target.value)} placeholder="https://payments.example.com" />}
+          {(p) => (
+            <Input
+              {...p}
+              type="url"
+              value={form.url}
+              onChange={(e) => set('url', e.target.value)}
+              placeholder="https://payments.example.com"
+            />
+          )}
         </Field>
         <Field label="Description (optional)" error={errors.description} className="sm:col-span-2">
-          {(p) => <Textarea {...p} rows={2} maxLength={500} value={form.description} onChange={(e) => set('description', e.target.value)} />}
+          {(p) => (
+            <Textarea {...p} rows={2} maxLength={500} value={form.description} onChange={(e) => set('description', e.target.value)} />
+          )}
         </Field>
       </div>
 
       <fieldset className="rounded-lg border border-line p-4">
         <legend className="px-1 text-xs font-medium text-ink-2">Monitoring thresholds</legend>
-        <p className="mb-3 text-xs text-ink-3">A value at or above warning marks the service as warning; at or above critical marks it critical and opens a critical incident.</p>
+        <p className="mb-3 text-xs text-ink-3">
+          A value at or above warning marks the service as warning; at or above critical marks it critical and opens a critical incident.
+        </p>
         <div className="space-y-3">
           {THRESHOLD_ROWS.map((row) => (
             <div key={row.key} className="grid grid-cols-[1fr_1fr] items-start gap-3 sm:grid-cols-[120px_1fr_1fr]">
               <span className="col-span-2 pt-2 text-sm text-ink sm:col-span-1">{row.label}</span>
               {(['warning', 'critical'] as const).map((level) => (
-                <Field key={level} label={`${level === 'warning' ? 'Warning' : 'Critical'} (${row.unit})`} error={errors[`thresholds.${row.key}.${level}`]}>
+                <Field
+                  key={level}
+                  label={`${level === 'warning' ? 'Warning' : 'Critical'} (${row.unit})`}
+                  error={errors[`thresholds.${row.key}.${level}`]}
+                >
                   {(p) => (
-                    <Input {...p} type="number" inputMode="decimal" min={1} max={row.max} className="font-mono"
-                      value={form.thresholds[row.key][level]} onChange={(e) => setThreshold(row.key, level, e.target.value)} />
+                    <Input
+                      {...p}
+                      type="number"
+                      inputMode="decimal"
+                      min={1}
+                      max={row.max}
+                      className="font-mono"
+                      value={form.thresholds[row.key][level]}
+                      onChange={(e) => setThreshold(row.key, level, e.target.value)}
+                    />
                   )}
                 </Field>
               ))}

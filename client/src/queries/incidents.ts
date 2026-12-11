@@ -50,7 +50,8 @@ export function useAddIncidentNote(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (message: string) => api.post<{ data: Incident }>(`/incidents/${id}/notes`, { message }),
-    onSuccess: ({ data }) => client.setQueryData(['incident', id], (old: Incident | undefined) => (old ? { ...old, timeline: data.timeline } : old)),
+    onSuccess: ({ data }) =>
+      client.setQueryData(['incident', id], (old: Incident | undefined) => (old ? { ...old, timeline: data.timeline } : old)),
   });
 }
 

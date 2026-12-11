@@ -30,8 +30,16 @@ describe('services API', () => {
     ['invalid name', { name: 'Payments API!' }, 'name'],
     ['unknown environment', { environment: 'moon' }, 'environment'],
     ['bad url', { url: 'ftp://x' }, 'url'],
-    ['critical <= warning', { thresholds: { ...validService().thresholds, cpu: { warning: 90, critical: 80 } } }, 'thresholds.cpu.critical'],
-    ['cpu threshold over 100%', { thresholds: { ...validService().thresholds, cpu: { warning: 70, critical: 120 } } }, 'thresholds.cpu.critical'],
+    [
+      'critical <= warning',
+      { thresholds: { ...validService().thresholds, cpu: { warning: 90, critical: 80 } } },
+      'thresholds.cpu.critical',
+    ],
+    [
+      'cpu threshold over 100%',
+      { thresholds: { ...validService().thresholds, cpu: { warning: 70, critical: 120 } } },
+      'thresholds.cpu.critical',
+    ],
   ])('rejects %s with a field error', async (_label, override, field) => {
     const agent = await signedInAgent();
     const res = await agent.post('/api/services').send(validService(override));

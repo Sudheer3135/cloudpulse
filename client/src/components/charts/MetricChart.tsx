@@ -1,4 +1,14 @@
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type TooltipContentProps,
+} from 'recharts';
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { Activity } from 'lucide-react';
 import type { MetricPoint, ThresholdPair } from '@/lib/types';
@@ -40,10 +50,18 @@ export function MetricChart({ data, metric, loading, thresholds, height = 200 }:
     );
   }
   if (!data || data.length === 0) {
-    return <EmptyState icon={<Activity className="size-4" />} title="No samples in this range" description="Samples appear as the simulator records them." />;
+    return (
+      <EmptyState
+        icon={<Activity className="size-4" />}
+        title="No samples in this range"
+        description="Samples appear as the simulator records them."
+      />
+    );
   }
 
   const { avg, max } = FIELDS[metric];
+  // Numeric time axis: gaps in the data (e.g. while the server was stopped) keep their real width.
+  const points = data.map((p) => ({ ...p, time: new Date(p.t).getTime() }));
   const isPercent = metric !== 'responseTimeMs';
   const peak = Math.max(0, ...data.map((p) => Number(p[max] ?? 0)));
   const yMax = isPercent ? 100 : Math.ceil((Math.max(peak, thresholds ? thresholds.critical * 1.1 : 0) * 1.1) / 100) * 100 || 100;
@@ -53,10 +71,13 @@ export function MetricChart({ data, metric, loading, thresholds, height = 200 }:
       <Legend />
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
             <CartesianGrid stroke="var(--color-line)" strokeDasharray="0" vertical={false} />
             <XAxis
-              dataKey="t"
+              dataKey="time"
+              type="number"
+              scale="time"
+              domain={['dataMin', 'dataMax']}
               tickFormatter={formatClock}
               tick={{ fill: 'var(--color-ink-3)', fontSize: 11 }}
               tickLine={false}
@@ -69,15 +90,37 @@ export function MetricChart({ data, metric, loading, thresholds, height = 200 }:
               tick={{ fill: 'var(--color-ink-3)', fontSize: 11 }}
               tickLine={false}
               axisLine={false}
-              width={44}
+              width={52}
               tickCount={5}
             />
             {thresholds && (
               <>
-                <ReferenceLine y={thresholds.warning} stroke="var(--color-warn)" strokeOpacity={0.7} strokeDasharray="2 4" ifOverflow="extendDomain"
-                  label={{ value: `warn ${formatMetric(metric, thresholds.warning)}`, position: 'insideTopRight', fill: 'var(--color-ink-3)', fontSize: 10 }} />
-                <ReferenceLine y={thresholds.critical} stroke="var(--color-crit)" strokeOpacity={0.8} strokeDasharray="2 4" ifOverflow="extendDomain"
-                  label={{ value: `crit ${formatMetric(metric, thresholds.critical)}`, position: 'insideTopRight', fill: 'var(--color-ink-3)', fontSize: 10 }} />
+                <ReferenceLine
+                  y={thresholds.warning}
+                  stroke="var(--color-warn)"
+                  strokeOpacity={0.7}
+                  strokeDasharray="2 4"
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `warn ${formatMetric(metric, thresholds.warning)}`,
+                    position: 'insideTopRight',
+                    fill: 'var(--color-ink-3)',
+                    fontSize: 10,
+                  }}
+                />
+                <ReferenceLine
+                  y={thresholds.critical}
+                  stroke="var(--color-crit)"
+                  strokeOpacity={0.8}
+                  strokeDasharray="2 4"
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `crit ${formatMetric(metric, thresholds.critical)}`,
+                    position: 'insideTopRight',
+                    fill: 'var(--color-ink-3)',
+                    fontSize: 10,
+                  }}
+                />
               </>
             )}
             <Tooltip
@@ -85,17 +128,40 @@ export function MetricChart({ data, metric, loading, thresholds, height = 200 }:
               cursor={{ stroke: 'var(--color-line-strong)', strokeWidth: 1 }}
               isAnimationActive={false}
             />
-            <Line type="monotone" dataKey={max} name={SERIES.max.label} stroke={SERIES.max.color} strokeWidth={2} strokeDasharray="5 3" dot={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-surface)' }} isAnimationActive={false} connectNulls />
-            <Line type="monotone" dataKey={avg} name={SERIES.avg.label} stroke={SERIES.avg.color} strokeWidth={2} dot={false}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-surface)' }} isAnimationActive={false} connectNulls />
+            <Line
+              type="monotone"
+              dataKey={max}
+              name={SERIES.max.label}
+              stroke={SERIES.max.color}
+              strokeWidth={2}
+              strokeDasharray="5 3"
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-surface)' }}
+              isAnimationActive={false}
+              connectNulls
+            />
+            <Line
+              type="monotone"
+              dataKey={avg}
+              name={SERIES.avg.label}
+              stroke={SERIES.avg.color}
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--color-surface)' }}
+              isAnimationActive={false}
+              connectNulls
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>
       <table className="sr-only">
         <caption>{METRIC_LABELS[metric]} average and peak per time bucket</caption>
         <thead>
-          <tr><th>Time</th><th>Average</th><th>Peak</th></tr>
+          <tr>
+            <th>Time</th>
+            <th>Average</th>
+            <th>Peak</th>
+          </tr>
         </thead>
         <tbody>
           {data.map((p) => (
@@ -115,11 +181,15 @@ function Legend() {
   return (
     <div className="mb-2 flex gap-4 text-xs text-ink-3" aria-hidden>
       <span className="inline-flex items-center gap-1.5">
-        <svg width="16" height="4"><line x1="0" y1="2" x2="16" y2="2" stroke={SERIES.avg.color} strokeWidth="2" /></svg>
+        <svg width="16" height="4">
+          <line x1="0" y1="2" x2="16" y2="2" stroke={SERIES.avg.color} strokeWidth="2" />
+        </svg>
         {SERIES.avg.label}
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <svg width="16" height="4"><line x1="0" y1="2" x2="16" y2="2" stroke={SERIES.max.color} strokeWidth="2" strokeDasharray="5 3" /></svg>
+        <svg width="16" height="4">
+          <line x1="0" y1="2" x2="16" y2="2" stroke={SERIES.max.color} strokeWidth="2" strokeDasharray="5 3" />
+        </svg>
         {SERIES.max.label}
       </span>
     </div>
@@ -144,7 +214,9 @@ function ChartTooltip({ active, payload, metric }: TooltipContentProps<ValueType
 function Row({ color, label, value, dashed }: { color: string; label: string; value: string; dashed?: boolean }) {
   return (
     <div className="flex items-center gap-2 py-0.5">
-      <svg width="12" height="4" aria-hidden><line x1="0" y1="2" x2="12" y2="2" stroke={color} strokeWidth="2" strokeDasharray={dashed ? '4 2' : undefined} /></svg>
+      <svg width="12" height="4" aria-hidden>
+        <line x1="0" y1="2" x2="12" y2="2" stroke={color} strokeWidth="2" strokeDasharray={dashed ? '4 2' : undefined} />
+      </svg>
       <span className="text-ink-2">{label}</span>
       <span className="ml-auto pl-4 font-mono text-ink tabular">{value}</span>
     </div>

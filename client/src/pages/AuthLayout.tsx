@@ -4,7 +4,11 @@ import { Logo } from '@/components/layout/Logo';
 
 const POINTS = [
   { icon: LineChart, title: 'Watch every service', text: 'CPU, memory, latency and availability against thresholds you set per service.' },
-  { icon: Bell, title: 'Incidents open themselves', text: 'Threshold breaches create one incident per problem, never a flood of duplicates.' },
+  {
+    icon: Bell,
+    title: 'Incidents open themselves',
+    text: 'Threshold breaches create one incident per problem, never a flood of duplicates.',
+  },
   { icon: GitBranch, title: 'Work them to resolution', text: 'Acknowledge, investigate and resolve with a full, auditable timeline.' },
 ];
 
@@ -15,7 +19,8 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.35]"
           style={{
-            backgroundImage: 'linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px)',
+            backgroundImage:
+              'linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px)',
             backgroundSize: '48px 48px',
             maskImage: 'radial-gradient(ellipse at 30% 40%, black 20%, transparent 70%)',
           }}

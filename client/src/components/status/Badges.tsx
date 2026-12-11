@@ -18,7 +18,14 @@ interface Tone {
 function Badge({ tone, className, plain }: { tone: Tone; className?: string; plain?: boolean }) {
   const Icon = tone.icon;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-md text-xs whitespace-nowrap text-ink', !plain && 'border px-2 py-0.5', !plain && tone.surface, className)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-md text-xs whitespace-nowrap text-ink',
+        !plain && 'border px-2 py-0.5',
+        !plain && tone.surface,
+        className,
+      )}
+    >
       <Icon className={cn('size-3.5', tone.color)} aria-hidden />
       {tone.label}
     </span>
@@ -76,7 +83,11 @@ const ENV_STYLE: Record<Environment, string> = {
 };
 
 export function EnvironmentTag({ environment }: { environment: Environment }) {
-  return <span className={cn('rounded border px-1.5 py-px font-mono text-[11px] uppercase tracking-wide', ENV_STYLE[environment])}>{environment.slice(0, 4)}</span>;
+  return (
+    <span className={cn('rounded border px-1.5 py-px font-mono text-[11px] uppercase tracking-wide', ENV_STYLE[environment])}>
+      {environment.slice(0, 4)}
+    </span>
+  );
 }
 
 /** Small status dot for dense lists (always accompanied by text elsewhere in the row). */

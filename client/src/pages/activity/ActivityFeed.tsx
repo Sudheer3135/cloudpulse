@@ -35,14 +35,20 @@ export function ActivityFeed({ items, compact }: { items: Activity[]; compact?: 
         return (
           <li key={item._id} className="relative flex gap-3 pb-4 last:pb-0">
             {index < items.length - 1 && <span className="absolute top-7 bottom-0 left-[13px] w-px bg-line" aria-hidden />}
-            <span className={cn('grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2',
-              item.action === 'incident.created' || item.action === 'incident.escalated' ? 'text-serious' : 'text-ink-3')}>
+            <span
+              className={cn(
+                'grid size-7 shrink-0 place-items-center rounded-full border border-line-strong bg-surface-2',
+                item.action === 'incident.created' || item.action === 'incident.escalated' ? 'text-serious' : 'text-ink-3',
+              )}
+            >
               <Icon className="size-3.5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
               <p className={cn('text-ink-2', compact ? 'line-clamp-2 text-[13px]' : 'text-sm')}>
                 {link ? (
-                  <Link to={link} className="font-mono text-ink hover:text-accent-strong">{item.entityLabel}</Link>
+                  <Link to={link} className="font-mono text-ink hover:text-accent-strong">
+                    {item.entityLabel}
+                  </Link>
                 ) : (
                   <span className="font-mono text-ink">{item.entityLabel}</span>
                 )}{' '}
@@ -50,7 +56,10 @@ export function ActivityFeed({ items, compact }: { items: Activity[]; compact?: 
               </p>
               <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3">
                 {isSystem && <Bot className="size-3" aria-hidden />}
-                {item.actor.name} · <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>{timeAgo(item.createdAt)}</time>
+                {item.actor.name} ·{' '}
+                <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>
+                  {timeAgo(item.createdAt)}
+                </time>
               </p>
             </div>
           </li>

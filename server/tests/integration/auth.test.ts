@@ -24,14 +24,18 @@ describe('POST /api/auth/register', () => {
   });
 
   it('ignores an attempt to self-register as admin', async () => {
-    const res = await request(app).post('/api/auth/register').send({ ...newUser, role: 'admin' });
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...newUser, role: 'admin' });
     expect(res.status).toBe(201);
     expect(res.body.data.role).toBe('engineer');
   });
 
   it('rejects a duplicate email with 409', async () => {
     await request(app).post('/api/auth/register').send(newUser);
-    const res = await request(app).post('/api/auth/register').send({ ...newUser, email: 'sam.lee@example.com' });
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ ...newUser, email: 'sam.lee@example.com' });
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('CONFLICT');
   });
@@ -66,7 +70,9 @@ describe('POST /api/auth/login', () => {
   });
 
   it('rejects NoSQL operator injection in the login body', async () => {
-    const res = await request(app).post('/api/auth/login').send({ email: { $gt: '' }, password: { $gt: '' } });
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: { $gt: '' }, password: { $gt: '' } });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });

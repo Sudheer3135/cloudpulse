@@ -32,8 +32,18 @@ export function ServiceDetailPage() {
 
   if (service.isError) {
     if (service.error instanceof ApiError && (service.error.status === 404 || service.error.status === 400)) {
-      return <EmptyState icon={<ShieldCheck className="size-4" />} title="Service not found" description="It may have been deleted."
-        action={<ButtonLink to="/services" size="sm">Back to services</ButtonLink>} />;
+      return (
+        <EmptyState
+          icon={<ShieldCheck className="size-4" />}
+          title="Service not found"
+          description="It may have been deleted."
+          action={
+            <ButtonLink to="/services" size="sm">
+              Back to services
+            </ButtonLink>
+          }
+        />
+      );
     }
     return <ErrorState error={service.error} onRetry={() => void service.refetch()} />;
   }
@@ -66,8 +76,12 @@ export function ServiceDetailPage() {
         }
         actions={
           <>
-            <ButtonLink to={`/simulation?service=${s._id}`} icon={<FlaskConical className="size-4" />}>Simulate</ButtonLink>
-            <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit</Button>
+            <ButtonLink to={`/simulation?service=${s._id}`} icon={<FlaskConical className="size-4" />}>
+              Simulate
+            </ButtonLink>
+            <Button icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>
+              Edit
+            </Button>
             <DeleteButton onClick={() => setDeleting(true)} />
           </>
         }
@@ -77,13 +91,22 @@ export function ServiceDetailPage() {
       <CurrentMetrics service={s} />
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[2fr_1fr]">
-        <Card title="Metric history" description="Simulated samples, averaged per time bucket"
-          action={<Segmented label="Time range" value={range} options={RANGES} onChange={setRange} />}>
+        <Card
+          title="Metric history"
+          description="Simulated samples, averaged per time bucket"
+          action={<Segmented label="Time range" value={range} options={RANGES} onChange={setRange} />}
+        >
           <div className="space-y-6">
             {(['cpu', 'memory', 'responseTimeMs'] as const).map((metric) => (
               <div key={metric}>
                 <h3 className="mb-1 text-xs font-medium text-ink-2">{METRIC_LABELS[metric]}</h3>
-                <MetricChart metric={metric} data={metrics.data} loading={metrics.isPending} thresholds={s.thresholds[metric]} height={170} />
+                <MetricChart
+                  metric={metric}
+                  data={metrics.data}
+                  loading={metrics.isPending}
+                  thresholds={s.thresholds[metric]}
+                  height={170}
+                />
               </div>
             ))}
           </div>
@@ -117,12 +140,17 @@ function DeleteServiceDialog({ open, onClose, service }: { open: boolean; onClos
   return (
     <ConfirmDialog
       open={open}
-      onClose={() => { remove.reset(); onClose(); }}
+      onClose={() => {
+        remove.reset();
+        onClose();
+      }}
       title={`Delete ${service.name}?`}
       confirmLabel="Delete service"
       loading={remove.isPending}
       error={remove.error ? errorMessage(remove.error) : null}
-      message={<>This removes the service and its metric history. Resolved incidents stay in the incident history. This cannot be undone.</>}
+      message={
+        <>This removes the service and its metric history. Resolved incidents stay in the incident history. This cannot be undone.</>
+      }
       onConfirm={() =>
         remove.mutate(service._id, {
           onSuccess: () => {
@@ -151,7 +179,10 @@ function CurrentMetrics({ service }: { service: ServiceDetail }) {
         const value = m ? (metric === 'availability' ? (m.available ? 1 : 0) : m[metric]) : null;
         const thresholds = metric === 'availability' ? null : service.thresholds[metric];
         return (
-          <div key={metric} className={`rounded-xl border bg-surface p-4 ${breach ? (breach.level === 'critical' ? 'border-crit/45' : 'border-warn/40') : 'border-line'}`}>
+          <div
+            key={metric}
+            className={`rounded-xl border bg-surface p-4 ${breach ? (breach.level === 'critical' ? 'border-crit/45' : 'border-warn/40') : 'border-line'}`}
+          >
             <div className="flex items-center justify-between text-xs text-ink-3">
               {METRIC_LABELS[metric]}
               {breach && <span className={breach.level === 'critical' ? 'text-crit-ink' : 'text-warn'}>{breach.level}</span>}
@@ -160,7 +191,12 @@ function CurrentMetrics({ service }: { service: ServiceDetail }) {
             <div className="mt-3">
               {thresholds ? (
                 <>
-                  <ThresholdMeter value={value} thresholds={thresholds} max={max || thresholds.critical * 1.5} label={`${METRIC_LABELS[metric]} against thresholds`} />
+                  <ThresholdMeter
+                    value={value}
+                    thresholds={thresholds}
+                    max={max || thresholds.critical * 1.5}
+                    label={`${METRIC_LABELS[metric]} against thresholds`}
+                  />
                   <p className="mt-2 text-[11px] text-ink-3">
                     warn {formatMetric(metric, thresholds.warning)} · crit {formatMetric(metric, thresholds.critical)}
                   </p>
@@ -178,7 +214,15 @@ function CurrentMetrics({ service }: { service: ServiceDetail }) {
 
 function ActiveIncidents({ service }: { service: ServiceDetail }) {
   return (
-    <Card title="Active incidents" flush action={<Link to={`/incidents?serviceId=${service._id}&status=`} className="text-xs text-ink-3 hover:text-ink">History</Link>}>
+    <Card
+      title="Active incidents"
+      flush
+      action={
+        <Link to={`/incidents?serviceId=${service._id}&status=`} className="text-xs text-ink-3 hover:text-ink">
+          History
+        </Link>
+      }
+    >
       {service.activeIncidents.length === 0 ? (
         <p className="flex items-center gap-2 px-5 pb-5 text-ink-2">
           <ShieldCheck className="size-4 text-good" aria-hidden /> No active incidents.
@@ -205,10 +249,27 @@ function ActiveIncidents({ service }: { service: ServiceDetail }) {
 
 function ThresholdTable({ service, onEdit }: { service: ServiceDetail; onEdit: () => void }) {
   return (
-    <Card title="Thresholds" action={<button type="button" onClick={onEdit} className="text-xs text-ink-3 hover:text-ink">Configure</button>}>
+    <Card
+      title="Thresholds"
+      action={
+        <button type="button" onClick={onEdit} className="text-xs text-ink-3 hover:text-ink">
+          Configure
+        </button>
+      }
+    >
       <table className="w-full text-sm">
         <thead className="text-xs text-ink-3">
-          <tr><th scope="col" className="pb-2 text-left font-normal">Metric</th><th scope="col" className="pb-2 text-right font-normal">Warning</th><th scope="col" className="pb-2 text-right font-normal">Critical</th></tr>
+          <tr>
+            <th scope="col" className="pb-2 text-left font-normal">
+              Metric
+            </th>
+            <th scope="col" className="pb-2 text-right font-normal">
+              Warning
+            </th>
+            <th scope="col" className="pb-2 text-right font-normal">
+              Critical
+            </th>
+          </tr>
         </thead>
         <tbody className="font-mono text-[13px] tabular">
           {(['cpu', 'memory', 'responseTimeMs'] as const).map((metric) => (

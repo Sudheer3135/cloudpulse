@@ -59,11 +59,18 @@ export function Dialog({ open, onClose, title, description, children, footer, si
               </h2>
               {description && <p className="mt-1 text-xs text-ink-3">{description}</p>}
             </div>
-            <button type="button" onClick={onClose} className="-m-1 rounded-md p-1 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label="Close dialog">
+            <button
+              type="button"
+              onClick={onClose}
+              className="-m-1 rounded-md p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+              aria-label="Close dialog"
+            >
               <X className="size-4" />
             </button>
           </header>
-          <div data-dialog-body className="overflow-y-auto px-5 py-4">{children}</div>
+          <div data-dialog-body className="overflow-y-auto px-5 py-4">
+            {children}
+          </div>
           {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
         </div>
       )}

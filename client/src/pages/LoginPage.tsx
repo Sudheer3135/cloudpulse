@@ -53,10 +53,27 @@ export function LoginPage() {
           </p>
         )}
         <Field label="Email" error={errors.email}>
-          {(props) => <Input {...props} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />}
+          {(props) => (
+            <Input
+              {...props}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+            />
+          )}
         </Field>
         <Field label="Password" error={errors.password}>
-          {(props) => <Input {...props} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+          {(props) => (
+            <Input
+              {...props}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
         </Field>
         <Button type="submit" variant="primary" className="w-full" loading={login.isPending}>
           Sign in

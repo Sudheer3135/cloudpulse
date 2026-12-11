@@ -46,7 +46,12 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   const json = await response.json().catch(() => null);
   if (!response.ok) {
     const error = json?.error;
-    throw new ApiError(response.status, error?.code ?? 'HTTP_ERROR', error?.message ?? `Request failed (${response.status})`, error?.details);
+    throw new ApiError(
+      response.status,
+      error?.code ?? 'HTTP_ERROR',
+      error?.message ?? `Request failed (${response.status})`,
+      error?.details,
+    );
   }
   return json as T;
 }

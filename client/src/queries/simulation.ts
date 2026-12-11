@@ -3,7 +3,10 @@ import { api } from '@/lib/api';
 import type { Breach, HealthStatus, IncidentOutcome, Service } from '@/lib/types';
 import { invalidateOperationalData } from './invalidate';
 
-export type SimulatedService = Pick<Service, '_id' | 'name' | 'environment' | 'status' | 'breaches' | 'latestMetrics' | 'thresholds' | 'simulation'>;
+export type SimulatedService = Pick<
+  Service,
+  '_id' | 'name' | 'environment' | 'status' | 'breaches' | 'latestMetrics' | 'thresholds' | 'simulation'
+>;
 
 interface SimulationState {
   simulator: { running: boolean; intervalMs: number; lastTickAt: string | null };

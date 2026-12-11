@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { CookieOptions } from 'express';
-import { env, isProduction } from '../../config/env.js';
+import { cookieSecure, env } from '../../config/env.js';
 import type { UserRole } from './user.model.js';
 
 export const SESSION_COOKIE = 'cp_session';
@@ -36,7 +36,7 @@ export function verifyToken(token: string): TokenPayload | null {
 export function sessionCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: isProduction,
+    secure: cookieSecure,
     sameSite: 'lax',
     path: '/',
     maxAge: env.JWT_EXPIRES_IN_HOURS * 60 * 60 * 1000,

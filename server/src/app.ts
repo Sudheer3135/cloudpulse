@@ -5,7 +5,7 @@ import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
 import path from 'node:path';
 import fs from 'node:fs';
-import { env } from './config/env.js';
+import { cookieSecure, env } from './config/env.js';
 import { requireAuth } from './middleware/auth.js';
 import { apiLimiter } from './middleware/rateLimits.js';
 import { requestLogger } from './middleware/requestLogger.js';
@@ -29,7 +29,12 @@ export function createApp(options: AppOptions = {}) {
   // Behind one reverse proxy (Render, Railway, Docker + nginx) req.ip should be the client, for rate limits.
   app.set('trust proxy', 1);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      // Only ask browsers to upgrade to HTTPS when we actually serve over HTTPS.
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: cookieSecure ? [] : null } },
+    }),
+  );
   app.use(cors({ origin: env.CLIENT_ORIGIN.split(',').map((o) => o.trim()), credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

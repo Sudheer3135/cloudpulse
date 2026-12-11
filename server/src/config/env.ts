@@ -12,6 +12,9 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
   JWT_EXPIRES_IN_HOURS: z.coerce.number().int().positive().max(168).default(12),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  // Secure cookies are only sent over HTTPS. Defaults to true in production; set to "false" only for
+  // a local plain-HTTP production run (e.g. docker compose on http://localhost).
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   SIMULATION_ENABLED: z
     .enum(['true', 'false'])
     .default('true')
@@ -34,3 +37,4 @@ function loadEnv(): Env {
 
 export const env = loadEnv();
 export const isProduction = env.NODE_ENV === 'production';
+export const cookieSecure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction;

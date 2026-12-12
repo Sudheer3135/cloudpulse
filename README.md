@@ -20,21 +20,22 @@ resolved), and every automated event and human action is recorded on a timeline.
 
 1. [Problem and approach](#problem-and-approach)
 2. [Features](#features)
-3. [Technologies](#technologies)
-4. [Architecture](#architecture)
-5. [Data model](#data-model)
-6. [API overview](#api-overview)
-7. [Setup](#setup)
-8. [Running the app](#running-the-app)
-9. [Testing](#testing)
-10. [Screenshots](#screenshots)
-11. [Demo walkthrough](#demo-walkthrough)
-12. [Engineering decisions and trade-offs](#engineering-decisions-and-trade-offs)
-13. [Security](#security)
-14. [Bugs found and fixed during development](#bugs-found-and-fixed-during-development)
-15. [Known limitations](#known-limitations)
-16. [AI development experience](#ai-development-experience)
-17. [Code0 tasks](#code0-tasks)
+3. [User workflows](#user-workflows)
+4. [Technologies](#technologies)
+5. [Architecture](#architecture)
+6. [Data model](#data-model)
+7. [API overview](#api-overview)
+8. [Setup](#setup)
+9. [Running the app](#running-the-app)
+10. [Testing](#testing)
+11. [Screenshots](#screenshots)
+12. [Demo walkthrough](#demo-walkthrough)
+13. [Engineering decisions and trade-offs](#engineering-decisions-and-trade-offs)
+14. [Security](#security)
+15. [Bugs found and fixed during development](#bugs-found-and-fixed-during-development)
+16. [Known limitations](#known-limitations)
+17. [AI development experience](#ai-development-experience)
+18. [Code0 tasks](#code0-tasks)
 
 ---
 
@@ -109,6 +110,32 @@ CloudPulse focuses on the path from **signal to resolution**:
 - Responsive from 360 px up (card lists replace tables on phones; the sidebar becomes a drawer).
 - Keyboard accessible: native `<dialog>` modals with focus handling, visible focus rings, ARIA labels, and status badges that always
   pair an icon and a label with color. Charts have a screen-reader data table.
+
+## User workflows
+
+**On-call engineer: from alert to resolution**
+
+1. Sign in. The dashboard shows which services are healthy, in warning or critical, and how many incidents are active.
+2. A threshold breach opens an incident automatically. It appears on the dashboard, in the sidebar badge and in the incidents list.
+3. Open the incident to see what triggered it (metric, threshold, value, breaching samples) and its timeline.
+4. **Acknowledge** it to show someone owns it, then move it to **Investigating** with a note.
+5. Fix the cause. When the metric recovers, CloudPulse notes it on the timeline.
+6. **Resolve** with a resolution note explaining what happened. The incident is closed, and the next breach opens a new one.
+
+**Service owner: set up monitoring**
+
+1. Add a service with its environment, team, URL and warning/critical thresholds for CPU, memory and response time.
+2. Watch its current values, threshold meters and metric history on the service detail page.
+3. Tune the thresholds; health and incidents are re-evaluated immediately against the latest values.
+
+**Anyone: report a problem monitoring missed.** Create a manual incident (for example "customers report failed emails") and work it
+through the same lifecycle.
+
+**Reviewer or demo: stage a problem.** On the Simulation page, push a service into a CPU spike, memory pressure, high latency or an
+outage, and watch the incident appear; restore normal values to see recovery.
+
+**Admin.** Everything above, plus deleting services (only when they have no active incidents) and pausing or resuming the simulator.
+Anyone can trace who did what in the **Activity** log.
 
 ## Technologies
 
@@ -336,6 +363,11 @@ Server tests start an in-memory MongoDB through `mongodb-memory-server` (it down
 installed `mongod` instead, set `MONGOMS_SYSTEM_BINARY=/path/to/mongod`). Each test file gets its own database, and collections are
 cleared before each test.
 
+The integration tests call the real Express API through Supertest and assert on **both** the HTTP response (status code, response
+body and error format) **and** the resulting database state. For example, after a simulated breach they read the incidents collection
+to check that exactly one incident exists with the right `dedupeKey` and breach count. After a resolve, they check that the
+`dedupeKey` was removed and the timeline entry was written.
+
 **Server (Vitest + Supertest), 127 tests**
 
 - Unit: threshold evaluation (exact and just-below thresholds for every metric, values far above critical, worst level across
@@ -525,16 +557,28 @@ them and the new ones caught them, and I checked user-facing changes in the runn
 
 ## Code0 tasks
 
+Three development activities, each written up as the assessment asks: **how Code0 helped**, **what I independently verified**, and
+**the final outcome**.
+
+| #   | Activity                                                       | Areas (from the assessment's list)                                      | Commit    |
+| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------- | --------- |
+| 1   | Review of the incident deduplication logic, then fixes         | Application understanding, debugging, database integration, refactoring | `1ed92e5` |
+| 2   | Edge-case tests for threshold evaluation and the state machine | Testing                                                                 | `21e1286` |
+| 3   | Cursor pagination for the activity log ("Load more")           | API creation, database integration, component development, testing      | `316aa5e` |
+
 ### 1. Review the incident deduplication logic, then fix what it found
 
-**Goal:** check that "one active incident per service and metric" really holds under concurrency.
+**Goal:** check that "one active incident per service and metric" really holds when evaluations run concurrently.
 
 **Prompt (review):** _"Review incident.model.ts and incidentEngine.ts. The goal is at most one active automated incident per service
 and metric, even when evaluations run concurrently. Explain how the partial unique index and the E11000 duplicate-key handling achieve
 that, and point out any race conditions, missing indexes … or edge cases (for example a service deleted while a sample is being
 evaluated). Don't change code yet — list findings with severity."_
 
-**What Code0 found:** 8 findings plus an index review. I judged each one:
+**How Code0 helped**
+
+- It explained how the guarantee works across four files (model, engine, workflow, simulator) and found three timing-dependent bugs
+  that my tests had not caught. I judged each of its findings:
 
 | Finding                                                                                                                     | Severity   | My verdict                               |
 | --------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------- |
@@ -547,39 +591,76 @@ evaluated). Don't change code yet — list findings with severity."_
 | `$exists` also matches `null`; the E11000 check ignores which index failed                                                  | Low        | Correct, not worth an index rebuild now  |
 | Resolving while still breaching reopens on the next tick                                                                    | Info       | By design; the UI warns                  |
 
-**Fix (second prompt):** I asked Code0 to fix the four real ones and add tests. Every engine update now requires the incident to still
-be active (a breach on an incident resolved mid-evaluation opens a new incident instead). Samples for a deleted service are dropped,
-the server refuses to start if the index cannot be built, and the simulator catches errors per service. Code0 added 4 tests and showed
-they fail against the old code.
+- In a second prompt I asked it to fix the four real problems and add tests. It implemented the fixes, added 4 tests, and showed that
+  the tests fail when the old code is put back.
 
-**Verification:** 72/72 server tests; the startup check was tested by hand (with a conflicting index it refuses to start with a clear
-message, and on a clean database it starts and builds the index). Commit `1ed92e5`.
+**What I independently verified**
+
+- Every finding against the source code, before deciding what to fix. All its claims and line references were accurate.
+- The full diff, line by line.
+- All tests myself: 72/72 server tests, plus lint, typecheck and Prettier. (Code0 had not run Prettier.)
+- The new startup check, which Code0 had not run. Against a throwaway database with a conflicting index, the server refused to start
+  with a clear message. On a clean database it started and built the partial unique index.
+
+**Final outcome:** four fixes are merged.
+
+- Engine updates only apply to incidents that are still active; a breach on an incident resolved mid-evaluation opens a new incident.
+- Samples for a just-deleted service are dropped.
+- The server refuses to start without the deduplication index.
+- One failing service no longer stops the rest of a simulator tick.
+
+The remaining findings are listed under [Known limitations](#known-limitations).
 
 ### 2. Edge-case tests for threshold evaluation and the incident state machine
+
+**Goal:** make the tests for the two most important pure functions catch bugs that the original tests would miss.
 
 **Prompt:** _"Read evaluator.ts and transitions.ts and their tests … Suggest and write additional Vitest cases that are NOT already
 covered … Show that each new test would fail if the code were wrong, and do not run git commands."_
 
-**Result:** 53 new unit tests. They cover exact and just-below thresholds for every metric, values far above critical, a down service
-with normal readings, breach order, custom thresholds, all 16 status pairs, error codes and details, and empty or whitespace-only
-resolution notes. Code0 corrected two assumptions in my prompt (some cases were already covered) and planted 19 bugs to prove the
-tests work.
+**How Code0 helped**
 
-**Verification:** I planted three of those bugs myself (allowing `acknowledged → open`, capping the reported value at the threshold,
-and a note check that only strips spaces). The old tests passed all three; the new tests caught every one. 125/125 server tests.
-Commit `21e1286`.
+- It found what the existing tests missed: two refused transitions without a test, tab and newline notes, and error codes and details.
+- It corrected two assumptions in my prompt: whitespace-only notes were already tested, and the exact-threshold cases I suggested for
+  memory and response time could not catch anything new.
+- It wrote the 16-pair expected table by hand rather than deriving it from the transition table, which would only test the table
+  against itself.
+- It planted 19 bugs one at a time. 15 of them passed the original tests, and every one failed at least one new test.
+
+**What I independently verified**
+
+- Its two corrections of my prompt, against the existing tests: both were right.
+- Three of its planted bugs, re-created by me: allowing `acknowledged → open`, capping the reported value at the threshold, and a
+  note check that only strips spaces. The old tests passed all three; the new tests caught each one.
+- The source files were unchanged after its bug-planting, and 125/125 server tests pass.
+
+**Final outcome:** 53 new unit tests are merged. They cover exact and just-below thresholds, values far above critical, a down service
+with normal readings, breach order, custom thresholds, all 16 status pairs, error codes, and empty or whitespace resolution notes.
 
 ### 3. Feature: cursor pagination for the activity log
 
-**Goal:** remove a documented limitation (the activity log showed only the latest 100 entries).
+**Goal:** remove a documented limitation: the activity log showed only the latest 100 entries.
 
 **Prompt:** _"Add cursor-based pagination to GET /api/activity … Accept an optional `before` query param … include
 `meta.nextCursor` … On the client, switch the Activity page … to TanStack Query's `useInfiniteQuery` with a 'Load more' button that
 disappears when there is nothing more. Add a Supertest integration test that pages through 3 pages …"_
 
-**Result:** The API pages by `(createdAt, _id)`, so entries that share a timestamp are neither skipped nor repeated. It fetches one
-extra row instead of running a count query and rejects malformed or unknown cursors with 400. The Activity page loads 50 at a time
-with a "Load more" button. The integration test pages through three pages, with a timestamp tie right at a page boundary.
+**How Code0 helped**
 
-**Verification:** 127/127 server tests and 23/23 client tests. In the browser with 100 entries, "Load more" loaded the remaining 50 with
-no duplicates and then disappeared. The filter and the dashboard card were unchanged. Commit `316aa5e`.
+- It planned the change (server cursor, then integration test, then client) and implemented it in my local checkout, asking for
+  approval on each edit.
+- It chose `(createdAt, _id)` ordering so entries with the same timestamp are neither skipped nor repeated, and fetches one extra row
+  instead of running a count query.
+- Its test deliberately puts a timestamp tie on a page boundary.
+
+**What I independently verified**
+
+- That an index matches the new sort (`{createdAt: -1, _id: -1}`).
+- Code0's claim that the dashboard card does not use this endpoint (it uses `/dashboard/summary`). It was true.
+- All checks myself: 127/127 server tests, 23/23 client tests, lint, typecheck, Prettier and the production build.
+- The browser behaviour, which Code0 had not checked. With 100 entries, the page showed 50 and "Load more" loaded the other 50, with
+  no duplicates; then the button disappeared. The "Incidents" filter and the dashboard card were unchanged.
+- Gaps I accepted: there is no test for a well-formed but unknown cursor, and the 15-second refresh refetches every loaded page.
+
+**Final outcome:** merged. `GET /api/activity` accepts a `before` cursor and returns `meta.nextCursor`, the Activity page loads 50
+entries at a time with "Load more", and the "latest 100 only" limitation is gone.

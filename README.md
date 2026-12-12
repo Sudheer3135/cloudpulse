@@ -100,7 +100,7 @@ CloudPulse focuses on the path from **signal to resolution**:
   breaching.
 - Search by title, service or INC number; filter by status and severity; pagination.
 
-**Activity log** of who did what, filterable by entity type.
+**Activity log** of who did what, filterable by entity type, with cursor-based "Load more" pagination.
 
 **User experience**
 
@@ -215,30 +215,30 @@ All endpoints are under `/api`. Responses are `{ "data": ..., "meta"?: ... }`; e
 `{ "error": { "code", "message", "details"? } }` with the right HTTP status (400 validation, 401, 403, 404, 409 conflict, 413, 429,
 500).
 
-| Method | Path                       | Auth  | Description                                                                  |
-| ------ | -------------------------- | ----- | ---------------------------------------------------------------------------- |
-| GET    | `/health`                  | none  | Liveness and database status                                                 |
-| POST   | `/auth/register`           | none  | Create an engineer account and sign in                                       |
-| POST   | `/auth/login`              | none  | Sign in (sets the session cookie)                                            |
-| POST   | `/auth/logout`             | none  | Clear the session cookie                                                     |
-| GET    | `/auth/me`                 | user  | Current user                                                                 |
-| GET    | `/services`                | user  | List with search, health and environment filters, active incident counts     |
-| POST   | `/services`                | user  | Create a service                                                             |
-| GET    | `/services/:id`            | user  | Service details                                                              |
-| PATCH  | `/services/:id`            | user  | Update; re-evaluates when thresholds change                                  |
-| DELETE | `/services/:id`            | admin | Delete (409 while it has active incidents)                                   |
-| GET    | `/services/:id/metrics`    | user  | Bucketed metric history (`range=1h\|6h\|24h`)                                |
-| GET    | `/incidents`               | user  | List with status, severity, service, search and pagination                   |
-| POST   | `/incidents`               | user  | Report a manual incident                                                     |
-| GET    | `/incidents/:id`           | user  | Incident with timeline and current service state                             |
-| PATCH  | `/incidents/:id/status`    | user  | Change status (validated transition, optional note, required when resolving) |
-| POST   | `/incidents/:id/notes`     | user  | Add a timeline note                                                          |
-| GET    | `/dashboard/summary`       | user  | Counts, MTTR, attention list, recent incidents and activity                  |
-| GET    | `/dashboard/trends`        | user  | Fleet metric trends (`range=1h\|6h\|24h`)                                    |
-| GET    | `/activity`                | user  | Activity log (`entityType`, `limit` up to 100)                               |
-| GET    | `/simulation`              | user  | Simulator status and every service's baseline                                |
-| PUT    | `/simulation/services/:id` | user  | Apply a simulated profile and record one sample immediately                  |
-| PATCH  | `/simulation/simulator`    | admin | Pause or resume the background ticker                                        |
+| Method | Path                       | Auth  | Description                                                                                |
+| ------ | -------------------------- | ----- | ------------------------------------------------------------------------------------------ |
+| GET    | `/health`                  | none  | Liveness and database status                                                               |
+| POST   | `/auth/register`           | none  | Create an engineer account and sign in                                                     |
+| POST   | `/auth/login`              | none  | Sign in (sets the session cookie)                                                          |
+| POST   | `/auth/logout`             | none  | Clear the session cookie                                                                   |
+| GET    | `/auth/me`                 | user  | Current user                                                                               |
+| GET    | `/services`                | user  | List with search, health and environment filters, active incident counts                   |
+| POST   | `/services`                | user  | Create a service                                                                           |
+| GET    | `/services/:id`            | user  | Service details                                                                            |
+| PATCH  | `/services/:id`            | user  | Update; re-evaluates when thresholds change                                                |
+| DELETE | `/services/:id`            | admin | Delete (409 while it has active incidents)                                                 |
+| GET    | `/services/:id/metrics`    | user  | Bucketed metric history (`range=1h\|6h\|24h`)                                              |
+| GET    | `/incidents`               | user  | List with status, severity, service, search and pagination                                 |
+| POST   | `/incidents`               | user  | Report a manual incident                                                                   |
+| GET    | `/incidents/:id`           | user  | Incident with timeline and current service state                                           |
+| PATCH  | `/incidents/:id/status`    | user  | Change status (validated transition, optional note, required when resolving)               |
+| POST   | `/incidents/:id/notes`     | user  | Add a timeline note                                                                        |
+| GET    | `/dashboard/summary`       | user  | Counts, MTTR, attention list, recent incidents and activity                                |
+| GET    | `/dashboard/trends`        | user  | Fleet metric trends (`range=1h\|6h\|24h`)                                                  |
+| GET    | `/activity`                | user  | Activity log (`entityType`, `limit` up to 100, `before` cursor; returns `meta.nextCursor`) |
+| GET    | `/simulation`              | user  | Simulator status and every service's baseline                                              |
+| PUT    | `/simulation/services/:id` | user  | Apply a simulated profile and record one sample immediately                                |
+| PATCH  | `/simulation/simulator`    | admin | Pause or resume the background ticker                                                      |
 
 ## Setup
 
@@ -336,10 +336,12 @@ Server tests start an in-memory MongoDB through `mongodb-memory-server` (it down
 installed `mongod` instead, set `MONGOMS_SYSTEM_BINARY=/path/to/mongod`). Each test file gets its own database, and collections are
 cleared before each test.
 
-**Server (Vitest + Supertest), 68 tests**
+**Server (Vitest + Supertest), 127 tests**
 
-- Unit: threshold evaluation (exact boundaries, worst level across metrics, outages), the incident state machine, and sample generation with a seeded
-  random source.
+- Unit: threshold evaluation (exact and just-below thresholds for every metric, values far above critical, worst level across
+  metrics, breach order, custom thresholds, outages), the incident state machine (all 16 status pairs against a hand-written table,
+  error codes and details, empty and whitespace-only resolution notes, severity ranking), and sample generation with a seeded random
+  source.
 - Auth: registration with hashing and an httpOnly session, self-registration as admin ignored, duplicate email (409), field-level
   validation errors, case-insensitive login, the same 401 for a wrong password and an unknown email, NoSQL operator injection,
   tampered tokens, tokens for deleted users, logout, and every data route protected.
@@ -349,14 +351,17 @@ cleared before each test.
 - Incidents: a breach opening one automated incident, repeated breaches folded in, separate incidents per metric, escalation,
   recovery noted once without auto-resolving, outages, a five-way concurrent race that must produce exactly one incident, the full
   workflow, invalid transitions (409) and missing resolution notes (400), a new incident after resolution, manual incidents and
-  notes, filters, search and pagination.
+  notes, filters, search and pagination. Three tests replay an incident being resolved while an evaluation is running and check that
+  the resolved incident is left untouched.
+- Simulator: one failing service does not stop the others from being sampled in the same tick.
+- Activity: cursor pagination across three pages, including entries that share a timestamp at a page boundary, and a malformed cursor.
 - Errors and platform: unknown routes, malformed JSON (400), oversized bodies (413), security headers, the health check, admin-only
   simulator control, and login rate limiting (429).
 
 **Client (Vitest + Testing Library), 23 tests**: formatters, form validation (registration and service thresholds), status badges,
 threshold meter, and the login page (validation messages, demo-account buttons, no request sent for an invalid form).
 
-Latest local run: all 68 server tests and 23 client tests passed, and lint, typecheck, Prettier and the production build were clean.
+Latest local run: all 127 server tests and 23 client tests passed, and lint, typecheck, Prettier and the production build were clean.
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks on every push.
 
 ## Screenshots
@@ -453,6 +458,9 @@ This is the flow used to check the app end to end (about three minutes):
   Switched to a numeric time axis.
 - **Slider threshold markers were offset** from the real threshold positions; fixed the marker positioning.
 - **Large initial bundle (847 kB).** Lazy-loading routes brought the main chunk down to 387 kB.
+- **Three concurrency bugs found in a Code0 review**: the incident engine could write to an incident that had just been resolved,
+  the server never checked that the deduplication index was actually built, and one failing service aborted the whole simulator
+  tick. See [Code0 tasks](#code0-tasks).
 
 ## Known limitations
 
@@ -466,7 +474,14 @@ This is the flow used to check the app end to end (about three minutes):
 - **No password reset or email verification.**
 - **Incident numbers can skip** a value when two incidents race, because the counter is incremented before the insert. Numbers stay
   unique and increasing.
-- **Activity log** supports a limit but not pagination.
+- **Deleting a service while a simulator tick is running.** A sample for a just-deleted service is now discarded, but there is
+  still a short window between the service update and incident creation; a transaction (which needs a replica set) or a two-phase
+  delete would close it completely.
+- **Overlapping evaluations of one service** are applied in the order they finish, not the order of their samples, and a tick can
+  use thresholds that are up to one tick out of date. This corrects itself on the next tick.
+- **Index tuning for large incident lists.** The unfiltered incident list and the "active" filter (`$ne: 'resolved'`) cannot take
+  their sort order from an index, and the list has no `_id` tie-breaker for pagination. This is irrelevant at this data size but
+  worth fixing before thousands of incidents.
 - **Docker setup is unverified** (see [Running the app](#running-the-app)).
 - No end-to-end browser test suite; the full flow was checked by hand in the browser.
 
@@ -478,22 +493,93 @@ This project was built with AI assistance, and I want to be clear about how.
   modules and tests, and driving the browser to check the demo flow. I reviewed the design decisions (deduplication strategy, state
   machine, cookie-based auth, simulator design), ran the tests and the app myself, and the bugs listed above were found by running
   the code, not assumed.
-- **Code0** was used for the specific tasks listed below.
+- **Code0 (CodeZero AI IDE, VS Code extension `frigga.code0` 2.3.2)** was used for the three tasks below: a code review, a
+  bug fix, and a feature, each with tests. I ran it in its "asks first" mode, so it planned before changing anything and I approved
+  each plan or edit.
 
-<!--
-  TODO(author): fill this in only after actually using Code0. Do not submit with placeholder text.
-  Describe: what Code0 did well, where it was wrong or needed correction, how you verified its output,
-  and how it compared with your own approach.
--->
+**What Code0 did well**
 
-_Code0 experience: to be written after the Code0 tasks below are completed._
+- **It found real bugs my tests had missed.** Its review of the incident deduplication logic found three timing-dependent bugs. All
+  of its claims checked out against the code, and the line numbers it cited were accurate.
+- **It proved its tests work.** In every task it deliberately broke the code to show the new tests fail, then restored it. In the
+  edge-case task it planted 19 bugs; 15 of them passed my original tests and every one failed at least one new test.
+- **It pushed back on my prompts with good reasons.** It pointed out that some cases I asked for were already tested, and that two
+  others could not catch anything new. It also wrote the expected state-machine table by hand, because deriving it from the
+  transition table would only check the table against itself.
+- **It kept to scope** and stayed within the commands its plans listed. It ran no git commands.
+
+**Where it needed correction or follow-up**
+
+- Its test-writing helper returned a truncated draft once; CodeZero noticed and completed it.
+- Lint caught a missing error `cause`, and Prettier caught a long line. Both were fixed in the same session.
+- It did not run the server or open the app, so I verified those parts myself: the new startup index check against a conflicting
+  index in a throwaway database, and "Load more" in the browser with 100 activity entries.
+- Its planned-task mode needs the repository registered with a CodeZero organisation. For this local project I used its
+  approve-each-edit mode instead of uploading the code before the repository was public.
+- Small gaps I accepted and noted: no test for a well-formed but unknown activity cursor, and the activity page's 15-second refresh
+  refetches every loaded page.
+
+**How I verified every change.** I read each diff line by line. I re-ran all server and client tests, lint, typecheck, Prettier and
+the production build myself instead of relying on Code0's report. I re-planted some of its bugs myself to confirm the old tests missed
+them and the new ones caught them, and I checked user-facing changes in the running app.
 
 ## Code0 tasks
 
-<!--
-  TODO(author): record 3–5 real Code0 activities. For each: the goal, the prompt you gave, what Code0
-  produced, what you changed or rejected and why, how you verified it (tests, manual check), and the
-  commit that contains the result. Screenshots of the Code0 panel can go in docs/code0/.
--->
+### 1. Review the incident deduplication logic, then fix what it found
 
-_Pending: this section will list the 3–5 Code0 tasks once they have been carried out._
+**Goal:** check that "one active incident per service and metric" really holds under concurrency.
+
+**Prompt (review):** _"Review incident.model.ts and incidentEngine.ts. The goal is at most one active automated incident per service
+and metric, even when evaluations run concurrently. Explain how the partial unique index and the E11000 duplicate-key handling achieve
+that, and point out any race conditions, missing indexes … or edge cases (for example a service deleted while a sample is being
+evaluated). Don't change code yet — list findings with severity."_
+
+**What Code0 found:** 8 findings plus an index review. I judged each one:
+
+| Finding                                                                                                                     | Severity   | My verdict                               |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------- |
+| The engine reads active incidents once, then updates by `_id` only, so it can modify an incident a user resolved in between | Medium     | Real, fixed                              |
+| Deleting a service can race a simulator tick and leave an orphaned incident                                                 | Medium     | Real but rare; narrowed, rest documented |
+| Nothing waits for the partial unique index at startup; if it fails to build, duplicates are silently allowed                | Medium     | Real, fixed                              |
+| Overlapping evaluations apply in completion order                                                                           | Low–Medium | Real, self-correcting; documented        |
+| One failing service aborts the whole simulator tick                                                                         | Low        | Real, fixed                              |
+| A lost race skips an incident number                                                                                        | Low        | Already documented                       |
+| `$exists` also matches `null`; the E11000 check ignores which index failed                                                  | Low        | Correct, not worth an index rebuild now  |
+| Resolving while still breaching reopens on the next tick                                                                    | Info       | By design; the UI warns                  |
+
+**Fix (second prompt):** I asked Code0 to fix the four real ones and add tests. Every engine update now requires the incident to still
+be active (a breach on an incident resolved mid-evaluation opens a new incident instead). Samples for a deleted service are dropped,
+the server refuses to start if the index cannot be built, and the simulator catches errors per service. Code0 added 4 tests and showed
+they fail against the old code.
+
+**Verification:** 72/72 server tests; the startup check was tested by hand (with a conflicting index it refuses to start with a clear
+message, and on a clean database it starts and builds the index). Commit `eb03fbf`.
+
+### 2. Edge-case tests for threshold evaluation and the incident state machine
+
+**Prompt:** _"Read evaluator.ts and transitions.ts and their tests … Suggest and write additional Vitest cases that are NOT already
+covered … Show that each new test would fail if the code were wrong, and do not run git commands."_
+
+**Result:** 53 new unit tests. They cover exact and just-below thresholds for every metric, values far above critical, a down service
+with normal readings, breach order, custom thresholds, all 16 status pairs, error codes and details, and empty or whitespace-only
+resolution notes. Code0 corrected two assumptions in my prompt (some cases were already covered) and planted 19 bugs to prove the
+tests work.
+
+**Verification:** I planted three of those bugs myself (allowing `acknowledged → open`, capping the reported value at the threshold,
+and a note check that only strips spaces). The old tests passed all three; the new tests caught every one. 125/125 server tests.
+Commit `8f00d4f`.
+
+### 3. Feature: cursor pagination for the activity log
+
+**Goal:** remove a documented limitation (the activity log showed only the latest 100 entries).
+
+**Prompt:** _"Add cursor-based pagination to GET /api/activity … Accept an optional `before` query param … include
+`meta.nextCursor` … On the client, switch the Activity page … to TanStack Query's `useInfiniteQuery` with a 'Load more' button that
+disappears when there is nothing more. Add a Supertest integration test that pages through 3 pages …"_
+
+**Result:** The API pages by `(createdAt, _id)`, so entries that share a timestamp are neither skipped nor repeated. It fetches one
+extra row instead of running a count query and rejects malformed or unknown cursors with 400. The Activity page loads 50 at a time
+with a "Load more" button. The integration test pages through three pages, with a timestamp tie right at a page boundary.
+
+**Verification:** 127/127 server tests and 23/23 client tests. In the browser with 100 entries, "Load more" loaded the remaining 50 with
+no duplicates and then disappeared. The filter and the dashboard card were unchanged. Commit `3efc0c3`.

@@ -597,9 +597,9 @@ Three development activities, each written up as the assessment asks: **how Code
 
 | #   | Activity                                                       | Areas (from the assessment's list)                                      | Commit    |
 | --- | -------------------------------------------------------------- | ----------------------------------------------------------------------- | --------- |
-| 1   | Review of the incident deduplication logic, then fixes         | Application understanding, debugging, database integration, refactoring | `1ed92e5` |
-| 2   | Edge-case tests for threshold evaluation and the state machine | Testing                                                                 | `21e1286` |
-| 3   | Cursor pagination for the activity log ("Load more")           | API creation, database integration, component development, testing      | `316aa5e` |
+| 1   | Review of the incident deduplication logic, then fixes         | Application understanding, debugging, database integration, refactoring | `5c22322` |
+| 2   | Edge-case tests for threshold evaluation and the state machine | Testing                                                                 | `0afb994` |
+| 3   | Cursor pagination for the activity log ("Load more")           | API creation, database integration, component development, testing      | `57396a3` |
 
 ### 1. Review the incident deduplication logic, then fix what it found
 

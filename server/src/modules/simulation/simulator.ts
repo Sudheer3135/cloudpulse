@@ -46,7 +46,12 @@ export async function runSimulationTick(): Promise<number> {
   try {
     const services = await ServiceModel.find({ 'simulation.enabled': true });
     for (const service of services) {
-      await recordSample(service, generateSample(service.simulation), 'simulator');
+      // One failing service must not stop the others from being sampled this tick.
+      try {
+        await recordSample(service, generateSample(service.simulation), 'simulator');
+      } catch (err) {
+        console.error(`[simulator] sample failed for ${service.name}`, err);
+      }
     }
     state.lastTickAt = new Date();
     return services.length;

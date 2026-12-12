@@ -4,12 +4,22 @@ import { env, isProduction } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { createApp } from './app.js';
 import { startSimulator, stopSimulator } from './modules/simulation/simulator.js';
+import { IncidentModel } from './modules/incidents/incident.model.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 async function main() {
   await connectDatabase(env.MONGODB_URI);
   console.info('Connected to MongoDB');
+
+  // The partial unique index is what guarantees one active incident per service and metric.
+  // Wait for it instead of relying on background index builds, and refuse to start without it.
+  try {
+    await IncidentModel.createIndexes();
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`Could not build the incident indexes (one active incident per service and metric): ${reason}`, { cause: err });
+  }
 
   const app = createApp({ clientDistDir: isProduction ? path.resolve(here, '../../client/dist') : undefined });
   const server = app.listen(env.PORT, () => {

@@ -48,6 +48,8 @@ function describeBreach(breach: Breach): string {
  *
  * All updates are single atomic MongoDB operations with a condition in the filter, so two
  * evaluations running at the same time cannot both escalate or both create an incident.
+ * Every update also requires the incident to still hold its dedupeKey: if a user resolved it after
+ * the snapshot below was read, the update matches nothing and the resolved incident is left alone.
  */
 export async function reconcileIncidents(service: ServiceRef, evaluation: Evaluation, now = new Date()): Promise<IncidentOutcome[]> {
   const active = await IncidentModel.find({ service: service._id, dedupeKey: { $exists: true } });
@@ -61,7 +63,7 @@ export async function reconcileIncidents(service: ServiceRef, evaluation: Evalua
     if (breach && !incident) {
       outcomes.push(await openIncident(service, breach, now));
     } else if (breach && incident) {
-      outcomes.push(...(await foldBreachIntoIncident(incident, breach, now)));
+      outcomes.push(...(await foldBreachIntoIncident(service, incident, breach, now)));
     } else if (!breach && incident && !incident.trigger?.recovered) {
       const recovered = await markRecovered(incident, now);
       if (recovered) outcomes.push(recovered);
@@ -104,24 +106,33 @@ async function openIncident(service: ServiceRef, breach: Breach, now: Date): Pro
     if ((err as { code?: number }).code !== DUPLICATE_KEY) throw err;
     const existing = await IncidentModel.findOne({ service: service._id, dedupeKey: breach.metric });
     if (!existing) throw err;
-    const [outcome] = await foldBreachIntoIncident(existing, breach, now);
+    const [outcome] = await foldBreachIntoIncident(service, existing, breach, now);
     return outcome!;
   }
 }
 
-async function foldBreachIntoIncident(incident: IncidentDocument, breach: Breach, now: Date): Promise<IncidentOutcome[]> {
+async function foldBreachIntoIncident(
+  service: ServiceRef,
+  incident: IncidentDocument,
+  breach: Breach,
+  now: Date,
+): Promise<IncidentOutcome[]> {
   const ref = { incidentId: incident.id as string, number: formatIncidentNumber(incident.number), metric: breach.metric };
   const outcomes: IncidentOutcome[] = [];
+  // Matches only while the incident is still active (resolving it removes the dedupeKey).
+  const stillActive = { _id: incident._id, dedupeKey: breach.metric };
 
   // Always: remember the latest value and count the repeat (no new timeline entry, to avoid noise).
-  await IncidentModel.updateOne(
-    { _id: incident._id },
-    { $set: { 'trigger.lastValue': breach.value, 'trigger.lastSeenAt': now }, $inc: { 'trigger.breachCount': 1 } },
-  );
+  const folded = await IncidentModel.updateOne(stillActive, {
+    $set: { 'trigger.lastValue': breach.value, 'trigger.lastSeenAt': now },
+    $inc: { 'trigger.breachCount': 1 },
+  });
+  // Resolved since we read it: this breach belongs to a new incident.
+  if (folded.matchedCount === 0) return [await openIncident(service, breach, now)];
 
   // The metric had recovered and is now breaching again.
   const returned = await IncidentModel.updateOne(
-    { _id: incident._id, 'trigger.recovered': true },
+    { ...stillActive, 'trigger.recovered': true },
     {
       $set: { 'trigger.recovered': false },
       $push: { timeline: { type: 'breach_returned', message: `Breach returned: ${describeBreach(breach)}`, actor: SYSTEM_ACTOR, at: now } },
@@ -134,7 +145,7 @@ async function foldBreachIntoIncident(incident: IncidentDocument, breach: Breach
   if (isMoreSevere(newSeverity, incident.severity)) {
     const title = incidentTitle(incident.serviceName, breach);
     const escalated = await IncidentModel.updateOne(
-      { _id: incident._id, severity: incident.severity },
+      { ...stillActive, severity: incident.severity },
       {
         $set: { severity: newSeverity, title, 'trigger.level': breach.level, 'trigger.threshold': breach.threshold },
         $push: {
@@ -172,7 +183,7 @@ async function markRecovered(incident: IncidentDocument, now: Date): Promise<Inc
       : `${METRIC_LABELS[metric]} is back below its warning threshold. Resolve the incident once the cause is understood.`;
 
   const result = await IncidentModel.updateOne(
-    { _id: incident._id, 'trigger.recovered': false },
+    { _id: incident._id, dedupeKey: metric, 'trigger.recovered': false },
     { $set: { 'trigger.recovered': true }, $push: { timeline: { type: 'metric_recovered', message, actor: SYSTEM_ACTOR, at: now } } },
   );
   if (result.modifiedCount === 0) return null;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type TestAgent from 'supertest/lib/agent.js';
 import { normalProfile, signedInAgent, validService } from '../helpers/testApp.js';
 import { IncidentModel } from '../../src/modules/incidents/incident.model.js';
@@ -229,5 +229,88 @@ describe('incident lifecycle', () => {
     expect(page2.body.data).toHaveLength(1);
 
     expect((await agent.get('/api/incidents?limit=500')).status).toBe(400);
+  });
+});
+
+describe('stale snapshot: incident resolved during an evaluation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * Replays the race deterministically: read the active incidents the way reconcileIncidents does,
+   * resolve the incident through the API, then make the engine's next read return that stale snapshot,
+   * as if the user resolved it while the evaluation was running.
+   */
+  async function resolveAfterSnapshot(...samples: Partial<typeof normalProfile>[]) {
+    const { agent, serviceId, simulate } = await setUp();
+    for (const sample of samples) await simulate(sample);
+    const service = (await ServiceModel.findById(serviceId))!;
+
+    const stale = await IncidentModel.find({ service: serviceId, dedupeKey: { $exists: true } });
+    expect(stale.map((i) => i.dedupeKey)).toEqual(['cpu']);
+    const snapshot = stale[0]!;
+    const incidentId = snapshot.id as string;
+
+    await setStatus(agent, incidentId, 'acknowledged');
+    expect((await setStatus(agent, incidentId, 'resolved', 'Fixed while the monitor was evaluating')).status).toBe(200);
+
+    vi.spyOn(IncidentModel, 'find').mockResolvedValueOnce(stale as never);
+    return { serviceId, service, incidentId, snapshot };
+  }
+
+  const cpuBreach = (value: number) => ({
+    status: 'critical' as const,
+    breaches: [{ metric: 'cpu' as const, level: 'critical' as const, value, threshold: 90 }],
+  });
+
+  it('a worse breach opens a new incident instead of escalating the resolved one', async () => {
+    const { serviceId, service, incidentId } = await resolveAfterSnapshot({ cpu: 75 });
+
+    const outcomes = await reconcileIncidents(service, cpuBreach(95));
+
+    expect(outcomes).toEqual([expect.objectContaining({ action: 'created', metric: 'cpu', number: 'INC-1002' })]);
+    const resolved = (await IncidentModel.findById(incidentId).lean())!;
+    expect(resolved).toMatchObject({
+      severity: 'medium',
+      status: 'resolved',
+      trigger: { level: 'warning', breachCount: 1, lastValue: 75 },
+    });
+    expect(resolved.dedupeKey).toBeUndefined();
+    expect(resolved.timeline.map((t) => t.type)).toEqual(['created', 'status_changed', 'status_changed']); // no 'escalated'
+
+    const fresh = await IncidentModel.findOne({ service: serviceId, dedupeKey: 'cpu' }).lean();
+    expect(fresh).toMatchObject({
+      number: 1002,
+      status: 'open',
+      severity: 'critical',
+      trigger: { level: 'critical', value: 95, breachCount: 1, recovered: false },
+    });
+    expect(await IncidentModel.countDocuments({ service: serviceId })).toBe(2);
+  });
+
+  it('a returning breach does not touch a recovered incident that was resolved', async () => {
+    const { serviceId, service, incidentId, snapshot } = await resolveAfterSnapshot({ cpu: 95 }, { cpu: 30 });
+    expect(snapshot.trigger?.recovered).toBe(true);
+
+    const outcomes = await reconcileIncidents(service, cpuBreach(94));
+
+    expect(outcomes).toEqual([expect.objectContaining({ action: 'created', metric: 'cpu', number: 'INC-1002' })]);
+    const resolved = (await IncidentModel.findById(incidentId).lean())!;
+    expect(resolved.trigger).toMatchObject({ recovered: true, breachCount: 1 });
+    expect(resolved.timeline.map((t) => t.type)).toEqual(['created', 'metric_recovered', 'status_changed', 'status_changed']);
+    expect(await IncidentModel.countDocuments({ service: serviceId, dedupeKey: 'cpu', status: 'open' })).toBe(1);
+  });
+
+  it('a recovery is not noted on an incident that was resolved', async () => {
+    const { serviceId, service, incidentId } = await resolveAfterSnapshot({ cpu: 95 });
+
+    const outcomes = await reconcileIncidents(service, { status: 'healthy', breaches: [] });
+
+    expect(outcomes).toEqual([]);
+    const resolved = (await IncidentModel.findById(incidentId).lean())!;
+    expect(resolved.trigger!.recovered).toBe(false);
+    expect(resolved.timeline.map((t) => t.type)).toEqual(['created', 'status_changed', 'status_changed']); // no 'metric_recovered'
+    expect(await IncidentModel.countDocuments({ service: serviceId })).toBe(1);
   });
 });

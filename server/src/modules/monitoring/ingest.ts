@@ -13,8 +13,9 @@ const round = (n: number, digits = 1) => Math.round(n * 10 ** digits) / 10 ** di
 /**
  * The monitoring pipeline for one sample:
  *   1. evaluate it against the service's thresholds
- *   2. store it in the metrics collection (history for charts)
- *   3. update the service's current status, breaches and latest values
+ *   2. update the service's current status, breaches and latest values
+ *      (if the service was deleted meanwhile, stop here: nothing is stored, no incidents)
+ *   3. store it in the metrics collection (history for charts)
  *   4. open / update / note recovery on incidents
  */
 export async function recordSample(
@@ -31,11 +32,13 @@ export async function recordSample(
   };
   const evaluation = evaluateSample(sample, service.thresholds);
 
-  await MetricModel.create({ service: service._id, ...sample, status: evaluation.status, source, recordedAt: now });
-  await ServiceModel.updateOne(
+  const updated = await ServiceModel.updateOne(
     { _id: service._id },
     { $set: { status: evaluation.status, breaches: evaluation.breaches, latestMetrics: { ...sample, recordedAt: now } } },
   );
+  if (updated.matchedCount === 0) return { evaluation, incidents: [] };
+
+  await MetricModel.create({ service: service._id, ...sample, status: evaluation.status, source, recordedAt: now });
   const incidents = await reconcileIncidents(service, evaluation, now);
   return { evaluation, incidents };
 }

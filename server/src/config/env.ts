@@ -15,6 +15,9 @@ const envSchema = z.object({
   // Secure cookies are only sent over HTTPS. Defaults to true in production; set to "false" only for
   // a local plain-HTTP production run (e.g. docker compose on http://localhost).
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  // Whether anyone can create an (engineer) account from the sign-up page. Defaults to closed in
+  // production, where accounts are provisioned by an administrator, and open elsewhere for demos.
+  ALLOW_REGISTRATION: z.enum(['true', 'false']).optional(),
   SIMULATION_ENABLED: z
     .enum(['true', 'false'])
     .default('true')
@@ -38,3 +41,8 @@ function loadEnv(): Env {
 export const env = loadEnv();
 export const isProduction = env.NODE_ENV === 'production';
 export const cookieSecure = env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProduction;
+
+/** Read on every request (not cached) so tests and operators see the current setting. */
+export function isRegistrationOpen(): boolean {
+  return env.ALLOW_REGISTRATION ? env.ALLOW_REGISTRATION === 'true' : !isProduction;
+}

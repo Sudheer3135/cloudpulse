@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { KeyRound } from 'lucide-react';
-import { useLogin, useMe } from '@/queries/auth';
+import { useAuthOptions, useLogin, useMe } from '@/queries/auth';
 import { ApiError, errorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { AuthLayout } from './AuthLayout';
+
+/**
+ * One-click demo sign-in, for local development and reviewer demos only. In a production build it is
+ * off unless the build sets VITE_DEMO_MODE=true; the condition is resolved at build time, so the demo
+ * credentials below are removed from the production bundle entirely.
+ */
+const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
 
 /** Seeded, synthetic demo accounts (see server/src/scripts/seed.ts). */
 const DEMO_ACCOUNTS = [
@@ -16,6 +23,7 @@ const DEMO_ACCOUNTS = [
 export function LoginPage() {
   const { data: user } = useMe();
   const login = useLogin();
+  const { data: authOptions } = useAuthOptions();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -80,34 +88,38 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-6 rounded-lg border border-line bg-surface p-3">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-2">
-          <KeyRound className="size-3.5" aria-hidden /> Demo accounts (seeded, synthetic)
-        </p>
-        <div className="flex gap-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <Button
-              key={account.label}
-              size="sm"
-              className="flex-1"
-              onClick={() => {
-                setEmail(account.email);
-                setPassword(account.password);
-                setErrors({});
-              }}
-            >
-              Use {account.label}
-            </Button>
-          ))}
+      {SHOW_DEMO_ACCOUNTS && (
+        <div className="mt-6 rounded-lg border border-line bg-surface p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-2">
+            <KeyRound className="size-3.5" aria-hidden /> Demo accounts (seeded, synthetic)
+          </p>
+          <div className="flex gap-2">
+            {DEMO_ACCOUNTS.map((account) => (
+              <Button
+                key={account.label}
+                size="sm"
+                className="flex-1"
+                onClick={() => {
+                  setEmail(account.email);
+                  setPassword(account.password);
+                  setErrors({});
+                }}
+              >
+                Use {account.label}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      <p className="mt-6 text-center text-ink-3">
-        New to CloudPulse?{' '}
-        <Link to="/register" className="text-accent hover:text-accent-strong">
-          Create an account
-        </Link>
-      </p>
+      {authOptions?.registration && (
+        <p className="mt-6 text-center text-ink-3">
+          New to CloudPulse?{' '}
+          <Link to="/register" className="text-accent hover:text-accent-strong">
+            Create an account
+          </Link>
+        </p>
+      )}
     </AuthLayout>
   );
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -70,5 +70,25 @@ describe('LoginPage', () => {
     const [url, init] = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/auth/login'))!;
     expect(url).toBe('/api/auth/login');
     expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+  });
+
+  it.each([
+    [true, 'shows'],
+    [false, 'hides'],
+  ])('when the server reports registration=%s it %s the "Create an account" link', async (registration) => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).endsWith('/auth/options')
+        ? jsonResponse(200, { data: { registration } })
+        : jsonResponse(401, { error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }),
+    );
+    renderLogin();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/auth/options'))).toBe(true));
+    if (registration) {
+      expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
+    } else {
+      // Give the options response time to render before asserting the link is absent.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('link', { name: 'Create an account' })).not.toBeInTheDocument();
+    }
   });
 });

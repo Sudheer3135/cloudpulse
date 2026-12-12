@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app, signedInAgent } from '../helpers/testApp.js';
 import { UserModel } from '../../src/modules/auth/user.model.js';
+import { env } from '../../src/config/env.js';
 
 const newUser = { name: 'Sam Lee', email: 'Sam.Lee@Example.com', password: 'Secur3pass' };
 
@@ -110,6 +111,42 @@ describe('session', () => {
   it('protects every data route', async () => {
     for (const path of ['/api/services', '/api/incidents', '/api/activity', '/api/dashboard/summary', '/api/simulation']) {
       expect((await request(app).get(path)).status, path).toBe(401);
+    }
+  });
+});
+
+describe('self-registration setting (ALLOW_REGISTRATION)', () => {
+  it('is open outside production by default, and the sign-in page can ask', async () => {
+    const res = await request(app).get('/api/auth/options');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: { registration: true } });
+  });
+
+  it('when turned off, refuses sign-ups with 403 and creates no account', async () => {
+    const previous = env.ALLOW_REGISTRATION;
+    env.ALLOW_REGISTRATION = 'false';
+    try {
+      expect((await request(app).get('/api/auth/options')).body).toEqual({ data: { registration: false } });
+
+      const res = await request(app).post('/api/auth/register').send(newUser);
+      expect(res.status).toBe(403);
+      expect(res.body.error).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('Self-registration is disabled') });
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(await UserModel.countDocuments()).toBe(0);
+    } finally {
+      env.ALLOW_REGISTRATION = previous;
+    }
+  });
+
+  it('existing accounts can still sign in when registration is off', async () => {
+    await request(app).post('/api/auth/register').send(newUser);
+    const previous = env.ALLOW_REGISTRATION;
+    env.ALLOW_REGISTRATION = 'false';
+    try {
+      const res = await request(app).post('/api/auth/login').send({ email: newUser.email, password: newUser.password });
+      expect(res.status).toBe(200);
+    } finally {
+      env.ALLOW_REGISTRATION = previous;
     }
   });
 });

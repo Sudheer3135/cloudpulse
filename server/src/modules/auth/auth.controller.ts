@@ -5,7 +5,7 @@ import { loginSchema, registerSchema } from './auth.schemas.js';
 import { SESSION_COOKIE, sessionCookieOptions, signToken } from './token.js';
 import { validate } from '../../utils/validate.js';
 import { AppError } from '../../utils/AppError.js';
-import { env } from '../../config/env.js';
+import { env, isRegistrationOpen } from '../../config/env.js';
 
 // 12 rounds is ~250ms per hash: slow enough to resist brute force. Tests use the minimum to stay fast.
 const BCRYPT_ROUNDS = env.NODE_ENV === 'test' ? 4 : 12;
@@ -17,7 +17,15 @@ function startSession(res: Response, userId: string, role: 'admin' | 'engineer')
   res.cookie(SESSION_COOKIE, signToken(userId, role), sessionCookieOptions());
 }
 
+/** Public: what the sign-in page may offer. Exposes no secrets. */
+export function options(_req: Request, res: Response) {
+  res.json({ data: { registration: isRegistrationOpen() } });
+}
+
 export async function register(req: Request, res: Response) {
+  if (!isRegistrationOpen()) {
+    throw AppError.forbidden('Self-registration is disabled. Ask an administrator to create an account for you.');
+  }
   const input = validate(registerSchema, req.body);
   if (await UserModel.exists({ email: input.email })) {
     throw AppError.conflict('An account with this email already exists');

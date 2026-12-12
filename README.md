@@ -63,8 +63,11 @@ CloudPulse focuses on the path from **signal to resolution**:
 
 - Register and sign in with email and password (bcrypt hashing; JWT in an httpOnly, SameSite=Lax cookie), sign out, and protected
   routes on both the API and the client.
-- Two roles: **admin** and **engineer**. Self-registration always creates an engineer. Only admins can delete services or pause the
-  simulator.
+- Two roles: **admin** and **engineer**. Only admins can delete services or pause the simulator. Self-registration always creates an
+  engineer, and it can be turned off (`ALLOW_REGISTRATION`); it is **off by default in production**, where an administrator
+  provisions accounts.
+- The login page's one-click **demo account buttons** exist only in development, or in a build made with `VITE_DEMO_MODE=true` for
+  reviewer demos. A normal production build does not show them, and the demo credentials are removed from its JavaScript bundle.
 - Brute-force protection on login and registration (rate limit), and the same error for an unknown email and a wrong password.
 
 **Operations dashboard**
@@ -247,7 +250,8 @@ All endpoints are under `/api`. Responses are `{ "data": ..., "meta"?: ... }`; e
 | Method | Path                       | Auth  | Description                                                                                |
 | ------ | -------------------------- | ----- | ------------------------------------------------------------------------------------------ |
 | GET    | `/health`                  | none  | Liveness and database status                                                               |
-| POST   | `/auth/register`           | none  | Create an engineer account and sign in                                                     |
+| GET    | `/auth/options`            | none  | What the sign-in page may offer (whether self-registration is open)                        |
+| POST   | `/auth/register`           | none  | Create an engineer account and sign in (403 when self-registration is off)                 |
 | POST   | `/auth/login`              | none  | Sign in (sets the session cookie)                                                          |
 | POST   | `/auth/logout`             | none  | Clear the session cookie                                                                   |
 | GET    | `/auth/me`                 | user  | Current user                                                                               |
@@ -306,7 +310,8 @@ The seed script wipes the CloudPulse collections first and refuses to run with `
 | Admin        | `admin@cloudpulse.test`    | `Admin@12345`    |
 | Engineer     | `engineer@cloudpulse.test` | `Engineer@12345` |
 
-These are synthetic accounts for local demos only. The login page has buttons that fill them in.
+These are synthetic accounts for local demos only. In development the login page has buttons that fill them in; production builds
+do not.
 
 ## Running the app
 
@@ -327,6 +332,13 @@ NODE_ENV=production npm start
 
 Open http://localhost:4000. In production the session cookie is `Secure`, so serve it over HTTPS. To try the production build on plain
 `http://localhost`, set `COOKIE_SECURE=false`.
+
+Production defaults are locked down:
+
+- **Self-registration is off.** Sign in with an account created by an administrator, for example with the seed script. To allow
+  sign-ups, set `ALLOW_REGISTRATION=true`.
+- **The demo-account buttons are not included.** For a reviewer demo build, set `VITE_DEMO_MODE=true` when running
+  `npm run build`.
 
 **Docker Compose** (MongoDB and the app):
 
@@ -370,7 +382,7 @@ body and error format) **and** the resulting database state. For example, after 
 to check that exactly one incident exists with the right `dedupeKey` and breach count. After a resolve, they check that the
 `dedupeKey` was removed and the timeline entry was written.
 
-**Server (Vitest + Supertest), 127 tests**
+**Server (Vitest + Supertest), 130 tests**
 
 - Unit: threshold evaluation (exact and just-below thresholds for every metric, values far above critical, worst level across
   metrics, breach order, custom thresholds, outages), the incident state machine (all 16 status pairs against a hand-written table,
@@ -378,7 +390,8 @@ to check that exactly one incident exists with the right `dedupeKey` and breach 
   source.
 - Auth: registration with hashing and an httpOnly session, self-registration as admin ignored, duplicate email (409), field-level
   validation errors, case-insensitive login, the same 401 for a wrong password and an unknown email, NoSQL operator injection,
-  tampered tokens, tokens for deleted users, logout, and every data route protected.
+  tampered tokens, tokens for deleted users, logout, and every data route protected. With self-registration turned off, sign-up
+  returns 403 and creates no account, while existing accounts can still sign in.
 - Services: create (with a first sample and an activity entry), default thresholds, duplicate names (409), filters and search with
   active incident counts, threshold changes re-evaluating health, 404 and malformed ids (400), admin-only delete blocked by active
   incidents, bucketed metric history.
@@ -392,10 +405,11 @@ to check that exactly one incident exists with the right `dedupeKey` and breach 
 - Errors and platform: unknown routes, malformed JSON (400), oversized bodies (413), security headers, the health check, admin-only
   simulator control, and login rate limiting (429).
 
-**Client (Vitest + Testing Library), 23 tests**: formatters, form validation (registration and service thresholds), status badges,
-threshold meter, and the login page (validation messages, demo-account buttons, no request sent for an invalid form).
+**Client (Vitest + Testing Library), 25 tests**: formatters, form validation (registration and service thresholds), status badges,
+threshold meter, and the login page (validation messages, demo-account buttons, no request sent for an invalid form, and the sign-up
+link following the server's registration setting).
 
-Latest local run: all 127 server tests and 23 client tests passed, and lint, typecheck, Prettier and the production build were clean.
+Latest local run: all 130 server tests and 25 client tests passed, and lint, typecheck, Prettier and the production build were clean.
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks on every push.
 
 ## Screenshots
@@ -491,6 +505,7 @@ This is the flow used to check the app end to end (about three minutes):
 - helmet security headers including a Content Security Policy; CORS limited to `CLIENT_ORIGIN`; JSON body limit of 100 kB.
 - Rate limits: 10 failed auth attempts per 15 minutes per IP, and 600 API requests per minute per IP.
 - Role checks on destructive and system-wide actions; registration cannot choose a role.
+- Self-registration is off by default in production (`ALLOW_REGISTRATION`), and production builds contain no demo credentials.
 - Input validated with Zod; regex search input escaped; no raw user input reaches query operators.
 - Internal error details are hidden in production responses.
 - Configuration comes from environment variables. `.env` is git-ignored; `.env.example` contains placeholders only. All seed data is
@@ -521,7 +536,8 @@ This is the flow used to check the app end to end (about three minutes):
   collector to its own worker or use a leader lock.
 - **No real-time push.** Updates appear on the next poll, up to 15 seconds later.
 - **No notifications.** Incidents are not sent to email, Slack or a pager.
-- **Basic roles.** Only admin and engineer; there are no teams, service ownership permissions or user management screens.
+- **Basic roles and no user management screen.** Only admin and engineer; there are no teams or service ownership permissions. With
+  self-registration off, accounts are created by the seed script or directly in the database rather than from an admin screen.
 - **No password reset or email verification.**
 - **Incident numbers can skip** a value when two incidents race, because the counter is incremented before the insert. Numbers stay
   unique and increasing.

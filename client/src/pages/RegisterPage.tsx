@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { useMe, useRegister } from '@/queries/auth';
+import { useAuthOptions, useMe, useRegister } from '@/queries/auth';
 import { ApiError, errorMessage } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -21,11 +21,26 @@ export function validateRegistration(form: { name: string; email: string; passwo
 export function RegisterPage() {
   const { data: user } = useMe();
   const register = useRegister();
+  const { data: authOptions } = useAuthOptions();
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   if (user) return <Navigate to="/" replace />;
+
+  if (authOptions && !authOptions.registration) {
+    return (
+      <AuthLayout title="Accounts are invite-only" subtitle="Self-registration is turned off for this CloudPulse workspace.">
+        <p className="text-ink-2">Ask an administrator to create an account for you.</p>
+        <p className="mt-6 text-center text-ink-3">
+          Already have an account?{' '}
+          <Link to="/login" className="text-accent hover:text-accent-strong">
+            Sign in
+          </Link>
+        </p>
+      </AuthLayout>
+    );
+  }
 
   const update = (key: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
 

@@ -5,6 +5,7 @@ import { authLimiter } from '../../middleware/rateLimits.js';
 
 export const authRoutes = Router();
 
+authRoutes.get('/options', controller.options);
 authRoutes.post('/register', authLimiter, controller.register);
 authRoutes.post('/login', authLimiter, controller.login);
 authRoutes.post('/logout', controller.logout);

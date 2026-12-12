@@ -21,6 +21,15 @@ export function useMe() {
   });
 }
 
+/** What the server allows on the sign-in pages (for now: whether self-registration is open). */
+export function useAuthOptions() {
+  return useQuery({
+    queryKey: ['auth', 'options'],
+    queryFn: async () => (await api.get<{ data: { registration: boolean } }>('/auth/options')).data,
+    staleTime: Infinity,
+  });
+}
+
 export function useLogin() {
   const client = useQueryClient();
   return useMutation({

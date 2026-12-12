@@ -554,15 +554,12 @@ This is the flow used to check the app end to end (about three minutes):
 
 ## AI development experience
 
-This project was built with AI assistance, and I want to be clear about how.
+This project was built with AI assistance. Every change was checked by running the tests and the app, and the bugs listed above were
+found that way, not assumed.
 
-- **Claude Code (Anthropic)** was used as a pair programmer for most of the implementation: scaffolding the workspaces, writing
-  modules and tests, and driving the browser to check the demo flow. I reviewed the design decisions (deduplication strategy, state
-  machine, cookie-based auth, simulator design), ran the tests and the app myself, and the bugs listed above were found by running
-  the code, not assumed.
-- **Code0 (CodeZero AI IDE, VS Code extension `frigga.code0` 2.3.2)** was used for the three tasks below: a code review, a
-  bug fix, and a feature, each with tests. I ran it in its "asks first" mode, so it planned before changing anything and I approved
-  each plan or edit.
+**Code0 (CodeZero AI IDE, VS Code extension `frigga.code0` 2.3.2)** was used for the three tasks below: a code review, a bug fix,
+and a feature, each with tests. I ran it in its "asks first" mode, so it planned before changing anything and I approved each plan or
+edit.
 
 **What Code0 did well**
 

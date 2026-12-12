@@ -553,7 +553,7 @@ the server refuses to start if the index cannot be built, and the simulator catc
 they fail against the old code.
 
 **Verification:** 72/72 server tests; the startup check was tested by hand (with a conflicting index it refuses to start with a clear
-message, and on a clean database it starts and builds the index). Commit `eb03fbf`.
+message, and on a clean database it starts and builds the index). Commit `1ed92e5`.
 
 ### 2. Edge-case tests for threshold evaluation and the incident state machine
 
@@ -567,7 +567,7 @@ tests work.
 
 **Verification:** I planted three of those bugs myself (allowing `acknowledged → open`, capping the reported value at the threshold,
 and a note check that only strips spaces). The old tests passed all three; the new tests caught every one. 125/125 server tests.
-Commit `8f00d4f`.
+Commit `21e1286`.
 
 ### 3. Feature: cursor pagination for the activity log
 
@@ -582,4 +582,4 @@ extra row instead of running a count query and rejects malformed or unknown curs
 with a "Load more" button. The integration test pages through three pages, with a timestamp tie right at a page boundary.
 
 **Verification:** 127/127 server tests and 23/23 client tests. In the browser with 100 entries, "Load more" loaded the remaining 50 with
-no duplicates and then disappeared. The filter and the dashboard card were unchanged. Commit `3efc0c3`.
+no duplicates and then disappeared. The filter and the dashboard card were unchanged. Commit `316aa5e`.

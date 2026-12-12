@@ -180,3 +180,8 @@ export interface Paginated<T> {
   data: T[];
   meta: { page: number; limit: number; total: number; totalPages: number };
 }
+
+export interface CursorPage<T> {
+  data: T[];
+  meta: { nextCursor: string | null };
+}

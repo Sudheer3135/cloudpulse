@@ -20,7 +20,7 @@ export function ActivityPage() {
 
   return (
     <>
-      <PageHeader title="Activity" description="Audit trail of changes to services and incidents, newest first (latest 100)." />
+      <PageHeader title="Activity" description="Audit trail of changes to services and incidents, newest first." />
       <Card
         title="Timeline"
         action={<Segmented label="Filter activity" value={filter} options={FILTERS} onChange={setFilter} />}
@@ -29,7 +29,12 @@ export function ActivityPage() {
         {activity.isError ? (
           <ErrorState error={activity.error} onRetry={() => void activity.refetch()} />
         ) : activity.data ? (
-          <ActivityFeed items={activity.data} />
+          <ActivityFeed
+            items={activity.data}
+            hasMore={activity.hasNextPage}
+            loadingMore={activity.isFetchingNextPage}
+            onLoadMore={() => void activity.fetchNextPage()}
+          />
         ) : (
           <Skeleton className="h-64" />
         )}

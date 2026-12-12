@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { Activity, ActivityAction } from '@/lib/types';
 import { formatDateTime, timeAgo } from '@/lib/format';
 import { EmptyState } from '@/components/ui/States';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
 const ICONS: Record<ActivityAction, LucideIcon> = {
@@ -23,9 +24,33 @@ function entityLink(item: Activity): string | null {
   return `/services/${item.entityId}`;
 }
 
-export function ActivityFeed({ items, compact }: { items: Activity[]; compact?: boolean }) {
+interface ActivityFeedProps {
+  items: Activity[];
+  compact?: boolean;
+  /** Paging: the "Load more" button only shows while there are older entries to fetch. */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
+}
+
+export function ActivityFeed({ items, compact, hasMore, loadingMore, onLoadMore }: ActivityFeedProps) {
   if (items.length === 0) return <EmptyState icon={<History className="size-4" />} title="No activity yet" />;
 
+  return (
+    <>
+      <FeedList items={items} compact={compact} />
+      {hasMore && onLoadMore && (
+        <div className="mt-4 flex justify-center">
+          <Button size="sm" loading={loadingMore} onClick={onLoadMore}>
+            Load more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function FeedList({ items, compact }: { items: Activity[]; compact?: boolean }) {
   return (
     <ol className="relative">
       {items.map((item, index) => {

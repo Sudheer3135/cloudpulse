@@ -14,6 +14,8 @@ resolved), and every automated event and human action is recorded on a timeline.
 
 ![Dashboard](docs/screenshots/dashboard.jpg)
 
+**[▶ Watch the 55-second demo](#demo)**: from a CPU spike to a resolved incident.
+
 ---
 
 ## Contents
@@ -397,6 +399,23 @@ Latest local run: all 127 server tests and 23 client tests passed, and lint, typ
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks on every push.
 
 ## Screenshots
+
+### Demo
+
+A recording of the main workflow in the running app (about 55 seconds, no cuts). It shows:
+
+1. signing in;
+2. pushing `payments-api` into a CPU spike on the Simulation page;
+3. the automatically opened incident (INC-1006) on the dashboard and incidents list;
+4. acknowledging it, then moving it to investigating with a note;
+5. restoring normal values, which CloudPulse records as "metric recovered";
+6. resolving it with a resolution note.
+
+The step-by-step version is in [Demo walkthrough](#demo-walkthrough).
+
+![CloudPulse demo: from a CPU spike to a resolved incident](docs/demo.gif)
+
+### Pages
 
 All screenshots are of the running application with seeded demo data.
 
